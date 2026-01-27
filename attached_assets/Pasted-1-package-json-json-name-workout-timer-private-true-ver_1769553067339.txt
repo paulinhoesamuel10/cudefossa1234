@@ -1,0 +1,732 @@
+1. package.json
+json{
+  "name": "workout-timer",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "zustand": "^4.4.7",
+    "nanoid": "^5.0.4"
+  },
+  "devDependencies": {
+    "@types/react": "^18.2.43",
+    "@types/react-dom": "^18.2.17",
+    "@vitejs/plugin-react": "^4.2.1",
+    "autoprefixer": "^10.4.16",
+    "postcss": "^8.4.32",
+    "tailwindcss": "^3.4.0",
+    "typescript": "^5.2.2",
+    "vite": "^5.0.8"
+  }
+}
+
+2. vite.config.ts
+typescriptimport { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+
+export default defineConfig({
+  plugins: [react()],
+  server: {
+    host: '0.0.0.0',
+    port: 5173
+  }
+})
+
+3. tailwind.config.js
+javascript/** @type {import('tailwindcss').Config} */
+export default {
+  content: [
+    "./index.html",
+    "./src/**/*.{js,ts,jsx,tsx}",
+  ],
+  theme: {
+    extend: {},
+  },
+  plugins: [],
+}
+
+4. postcss.config.js
+javascriptexport default {
+  plugins: {
+    tailwindcss: {},
+    autoprefixer: {},
+  },
+}
+
+5. tsconfig.json
+json{
+  "compilerOptions": {
+    "target": "ES2020",
+    "useDefineForClassFields": true,
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["src"],
+  "references": [{ "path": "./tsconfig.node.json" }]
+}
+
+6. tsconfig.node.json
+json{
+  "compilerOptions": {
+    "composite": true,
+    "skipLibCheck": true,
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowSyntheticDefaultImports": true
+  },
+  "include": ["vite.config.ts"]
+}
+
+7. index.html
+html<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#000000" />
+    <title>Workout Timer</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
+8. src/main.tsx
+tsximport React from 'react'
+import ReactDOM from 'react-dom/client'
+import App from './App.tsx'
+import './index.css'
+
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>,
+)
+
+9. src/index.css
+css@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background: #000;
+  color: #fff;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+10. src/types/workout.ts
+typescriptexport interface Event {
+  id: string
+  type: 'set' | 'rest'
+  startedAt: number
+  finishedAt: number | null
+  pausedAt: number | null
+  totalPausedTime: number
+}
+
+export interface Exercise {
+  id: string
+  name: string
+  sessionId: string
+  startedAt: number
+  finishedAt: number | null
+  pausedAt: number | null
+  totalPausedTime: number
+  events: Event[]
+}
+
+export interface Session {
+  id: string
+  name: string
+  startedAt: number
+  finishedAt: number | null
+  pausedAt: number | null
+  totalPausedTime: number
+  status: 'running' | 'paused' | 'finished'
+  exercises: Exercise[]
+}
+
+11. src/utils/time.ts
+typescriptexport function getElapsed(
+  startedAt: number,
+  finishedAt: number | null,
+  pausedAt: number | null,
+  totalPausedTime: number
+): number {
+  const now = finishedAt ?? Date.now()
+  const gross = now - startedAt
+  
+  const currentPause = pausedAt ? (now - pausedAt) : 0
+  
+  return gross - totalPausedTime - currentPause
+}
+
+export function formatTime(ms: number): string {
+  const totalSeconds = Math.floor(ms / 1000)
+  const hours = Math.floor(totalSeconds / 3600)
+  const minutes = Math.floor((totalSeconds % 3600) / 60)
+  const seconds = totalSeconds % 60
+
+  if (hours > 0) {
+    return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`
+  }
+  
+  return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`
+}
+
+export function formatDate(timestamp: number): string {
+  const date = new Date(timestamp)
+  const day = date.getDate().toString().padStart(2, '0')
+  const month = (date.getMonth() + 1).toString().padStart(2, '0')
+  const year = date.getFullYear().toString().slice(-2)
+  return `${day}/${month}/${year}`
+}
+
+export function formatTimeOfDay(timestamp: number): string {
+  const date = new Date(timestamp)
+  const hours = date.getHours().toString().padStart(2, '0')
+  const minutes = date.getMinutes().toString().padStart(2, '0')
+  return `${hours}:${minutes}`
+}
+
+12. src/store/workoutStore.ts
+typescriptimport { create } from 'zustand'
+import { nanoid } from 'nanoid'
+import { Session, Exercise, Event } from '../types/workout'
+
+interface WorkoutState {
+  sessions: Session[]
+  activeSessionId: string | null
+  activeExerciseId: string | null
+  
+  // Session actions
+  createSession: () => void
+  endSession: (sessionId: string) => void
+  pauseSession: (sessionId: string) => void
+  resumeSession: (sessionId: string) => void
+  updateSessionName: (sessionId: string, name: string) => void
+  
+  // Exercise actions
+  startExercise: (sessionId: string) => void
+  finishExercise: (exerciseId: string) => void
+  pauseExercise: (exerciseId: string) => void
+  resumeExercise: (exerciseId: string) => void
+  updateExerciseName: (exerciseId: string, name: string) => void
+  
+  // Event actions
+  startSet: (exerciseId: string) => void
+  finishSet: (exerciseId: string, eventId: string) => void
+  startRest: (exerciseId: string) => void
+  finishRest: (exerciseId: string, eventId: string) => void
+  
+  // Navigation
+  setActiveSession: (sessionId: string | null) => void
+  setActiveExercise: (exerciseId: string | null) => void
+  
+  // Persistence
+  loadFromStorage: () => void
+  saveToStorage: () => void
+}
+
+export const useWorkoutStore = create<WorkoutState>((set, get) => ({
+  sessions: [],
+  activeSessionId: null,
+  activeExerciseId: null,
+
+  createSession: () => {
+    const now = Date.now()
+    const sessions = get().sessions
+    const sessionNumber = sessions.length + 1
+    
+    const newSession: Session = {
+      id: nanoid(),
+      name: `Session ${sessionNumber}`,
+      startedAt: now,
+      finishedAt: null,
+      pausedAt: null,
+      totalPausedTime: 0,
+      status: 'running',
+      exercises: []
+    }
+    
+    set({ 
+      sessions: [...sessions, newSession],
+      activeSessionId: newSession.id
+    })
+    get().saveToStorage()
+  },
+
+  endSession: (sessionId: string) => {
+    set(state => ({
+      sessions: state.sessions.map(s =>
+        s.id === sessionId
+          ? { ...s, finishedAt: Date.now(), status: 'finished' as const }
+          : s
+      ),
+      activeSessionId: null,
+      activeExerciseId: null
+    }))
+    get().saveToStorage()
+  },
+
+  pauseSession: (sessionId: string) => {
+    const now = Date.now()
+    set(state => ({
+      sessions: state.sessions.map(s => {
+        if (s.id !== sessionId) return s
+        
+        const updatedExercises = s.exercises.map(ex => {
+          if (ex.finishedAt) return ex
+          
+          const updatedEvents = ex.events.map(ev => {
+            if (ev.finishedAt || ev.pausedAt) return ev
+            return { ...ev, pausedAt: now }
+          })
+          
+          return { ...ex, pausedAt: now, events: updatedEvents }
+        })
+        
+        return {
+          ...s,
+          pausedAt: now,
+          status: 'paused' as const,
+          exercises: updatedExercises
+        }
+      })
+    }))
+    get().saveToStorage()
+  },
+
+  resumeSession: (sessionId: string) => {
+    const now = Date.now()
+    set(state => ({
+      sessions: state.sessions.map(s => {
+        if (s.id !== sessionId || !s.pausedAt) return s
+        
+        const pauseDuration = now - s.pausedAt
+        
+        const updatedExercises = s.exercises.map(ex => {
+          if (ex.finishedAt || !ex.pausedAt) return ex
+          
+          const updatedEvents = ex.events.map(ev => {
+            if (ev.finishedAt || !ev.pausedAt) return ev
+            return {
+              ...ev,
+              totalPausedTime: ev.totalPausedTime + (now - ev.pausedAt),
+              pausedAt: null
+            }
+          })
+          
+          return {
+            ...ex,
+            totalPausedTime: ex.totalPausedTime + pauseDuration,
+            pausedAt: null,
+            events: updatedEvents
+          }
+        })
+        
+        return {
+          ...s,
+          totalPausedTime: s.totalPausedTime + pauseDuration,
+          pausedAt: null,
+          status: 'running' as const,
+          exercises: updatedExercises
+        }
+      })
+    }))
+    get().saveToStorage()
+  },
+
+  updateSessionName: (sessionId: string, name: string) => {
+    set(state => ({
+      sessions: state.sessions.map(s =>
+        s.id === sessionId ? { ...s, name } : s
+      )
+    }))
+    get().saveToStorage()
+  },
+
+  startExercise: (sessionId: string) => {
+    const session = get().sessions.find(s => s.id === sessionId)
+    if (!session) return
+    
+    const exerciseNumber = session.exercises.length + 1
+    
+    const newExercise: Exercise = {
+      id: nanoid(),
+      name: `Exercise ${exerciseNumber}`,
+      sessionId,
+      startedAt: Date.now(),
+      finishedAt: null,
+      pausedAt: null,
+      totalPausedTime: 0,
+      events: []
+    }
+    
+    set(state => ({
+      sessions: state.sessions.map(s =>
+        s.id === sessionId
+          ? { ...s, exercises: [...s.exercises, newExercise] }
+          : s
+      ),
+      activeExerciseId: newExercise.id
+    }))
+    get().saveToStorage()
+  },
+
+  finishExercise: (exerciseId: string) => {
+    set(state => ({
+      sessions: state.sessions.map(s => ({
+        ...s,
+        exercises: s.exercises.map(ex =>
+          ex.id === exerciseId
+            ? { ...ex, finishedAt: Date.now() }
+            : ex
+        )
+      })),
+      activeExerciseId: null
+    }))
+    get().saveToStorage()
+  },
+
+  pauseExercise: (exerciseId: string) => {
+    const now = Date.now()
+    set(state => ({
+      sessions: state.sessions.map(s => ({
+        ...s,
+        exercises: s.exercises.map(ex => {
+          if (ex.id !== exerciseId) return ex
+          
+          const updatedEvents = ex.events.map(ev => {
+            if (ev.finishedAt || ev.pausedAt) return ev
+            return { ...ev, pausedAt: now }
+          })
+          
+          return { ...ex, pausedAt: now, events: updatedEvents }
+        })
+      }))
+    }))
+    get().saveToStorage()
+  },
+
+  resumeExercise: (exerciseId: string) => {
+    const now = Date.now()
+    set(state => ({
+      sessions: state.sessions.map(s => ({
+        ...s,
+        exercises: s.exercises.map(ex => {
+          if (ex.id !== exerciseId || !ex.pausedAt) return ex
+          
+          const pauseDuration = now - ex.pausedAt
+          
+          const updatedEvents = ex.events.map(ev => {
+            if (ev.finishedAt || !ev.pausedAt) return ev
+            return {
+              ...ev,
+              totalPausedTime: ev.totalPausedTime + (now - ev.pausedAt),
+              pausedAt: null
+            }
+          })
+          
+          return {
+            ...ex,
+            totalPausedTime: ex.totalPausedTime + pauseDuration,
+            pausedAt: null,
+            events: updatedEvents
+          }
+        })
+      }))
+    }))
+    get().saveToStorage()
+  },
+
+  updateExerciseName: (exerciseId: string, name: string) => {
+    set(state => ({
+      sessions: state.sessions.map(s => ({
+        ...s,
+        exercises: s.exercises.map(ex =>
+          ex.id === exerciseId ? { ...ex, name } : ex
+        )
+      }))
+    }))
+    get().saveToStorage()
+  },
+
+  startSet: (exerciseId: string) => {
+    const newEvent: Event = {
+      id: nanoid(),
+      type: 'set',
+      startedAt: Date.now(),
+      finishedAt: null,
+      pausedAt: null,
+      totalPausedTime: 0
+    }
+    
+    set(state => ({
+      sessions: state.sessions.map(s => ({
+        ...s,
+        exercises: s.exercises.map(ex =>
+          ex.id === exerciseId
+            ? { ...ex, events: [...ex.events, newEvent] }
+            : ex
+        )
+      }))
+    }))
+    get().saveToStorage()
+  },
+
+  finishSet: (exerciseId: string, eventId: string) => {
+    set(state => ({
+      sessions: state.sessions.map(s => ({
+        ...s,
+        exercises: s.exercises.map(ex =>
+          ex.id === exerciseId
+            ? {
+                ...ex,
+                events: ex.events.map(ev =>
+                  ev.id === eventId ? { ...ev, finishedAt: Date.now() } : ev
+                )
+              }
+            : ex
+        )
+      }))
+    }))
+    get().saveToStorage()
+  },
+
+  startRest: (exerciseId: string) => {
+    const newEvent: Event = {
+      id: nanoid(),
+      type: 'rest',
+      startedAt: Date.now(),
+      finishedAt: null,
+      pausedAt: null,
+      totalPausedTime: 0
+    }
+    
+    set(state => ({
+      sessions: state.sessions.map(s => ({
+        ...s,
+        exercises: s.exercises.map(ex =>
+          ex.id === exerciseId
+            ? { ...ex, events: [...ex.events, newEvent] }
+            : ex
+        )
+      }))
+    }))
+    get().saveToStorage()
+  },
+
+  finishRest: (exerciseId: string, eventId: string) => {
+    set(state => ({
+      sessions: state.sessions.map(s => ({
+        ...s,
+        exercises: s.exercises.map(ex =>
+          ex.id === exerciseId
+            ? {
+                ...ex,
+                events: ex.events.map(ev =>
+                  ev.id === eventId ? { ...ev, finishedAt: Date.now() } : ev
+                )
+              }
+            : ex
+        )
+      }))
+    }))
+    get().saveToStorage()
+  },
+
+  setActiveSession: (sessionId: string | null) => {
+    set({ activeSessionId: sessionId })
+  },
+
+  setActiveExercise: (exerciseId: string | null) => {
+    set({ activeExerciseId: exerciseId })
+  },
+
+  loadFromStorage: () => {
+    try {
+      const stored = localStorage.getItem('workout-timer-data')
+      if (stored) {
+        const data = JSON.parse(stored)
+        set({
+          sessions: data.sessions || [],
+          activeSessionId: data.activeSessionId || null,
+          activeExerciseId: data.activeExerciseId || null
+        })
+      }
+    } catch (error) {
+      console.error('Failed to load from storage:', error)
+    }
+  },
+
+  saveToStorage: () => {
+    try {
+      const { sessions, activeSessionId, activeExerciseId } = get()
+      localStorage.setItem('workout-timer-data', JSON.stringify({
+        sessions,
+        activeSessionId,
+        activeExerciseId
+      }))
+    } catch (error) {
+      console.error('Failed to save to storage:', error)
+    }
+  }
+}))
+
+13. src/components/Sessions.tsx
+tsximport { useEffect } from 'react'
+import { useWorkoutStore } from '../store/workoutStore'
+import { formatDate, formatTimeOfDay, formatTime, getElapsed } from '../utils/time'
+
+export default function Sessions() {
+  const { sessions, createSession, setActiveSession, loadFromStorage } = useWorkoutStore()
+
+  useEffect(() => {
+    loadFromStorage()
+  }, [loadFromStorage])
+
+  const activeSessions = sessions.filter(s => s.status !== 'finished')
+  const pastSessions = sessions.filter(s => s.status === 'finished')
+
+  return (
+    <div className="min-h-screen bg-black text-white p-4">
+      <div className="max-w-2xl mx-auto">
+        <h1 className="text-3xl font-bold mb-6">Workout Timer</h1>
+        
+        <button
+          onClick={createSession}
+          className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-4 px-6 rounded-lg mb-8 text-lg"
+        >
+          New Session
+        </button>
+
+        {activeSessions.length > 0 && (
+          <div className="mb-8">
+            <h2 className="text-xl font-semibold mb-4 text-gray-400">Active Sessions</h2>
+            <div className="space-y-3">
+              {activeSessions.map(session => (
+                <SessionCard
+                  key={session.id}
+                  session={session}
+                  onClick={() => setActiveSession(session.id)}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {pastSessions.length > 0 && (
+          <div>
+            <h2 className="text-xl font-semibold mb-4 text-gray-400">Past Sessions</h2>
+            <div className="space-y-3">
+              {pastSessions.map(session => (
+                <SessionCard
+                  key={session.id}
+                  session={session}
+                  onClick={() => {/* TODO: show read-only summary */}}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {sessions.length === 0 && (
+          <div className="text-center text-gray-500 mt-12">
+            <p>No sessions yet. Start your first workout!</p>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function SessionCard({ session, onClick }: { session: any; onClick: () => void }) {
+  const elapsed = getElapsed(
+    session.startedAt,
+    session.finishedAt,
+    session.pausedAt,
+    session.totalPausedTime
+  )
+
+  const isActive = session.status !== 'finished'
+
+  return (
+    <button
+      onClick={onClick}
+      className={`w-full text-left p-4 rounded-lg border-2 transition-colors ${
+        isActive
+          ? 'border-blue-600 bg-blue-950/20 hover:bg-blue-950/40'
+          : 'border-gray-700 bg-gray-900 hover:bg-gray-800'
+      }`}
+    >
+      <div className="flex justify-between items-start mb-2">
+        <span className="font-semibold text-lg">{session.name}</span>
+        {isActive && (
+          <span className="text-xs bg-blue-600 px-2 py-1 rounded">
+            {session.status === 'paused' ? 'PAUSED' : 'RUNNING'}
+          </span>
+        )}
+      </div>
+      
+      <div className="text-sm text-gray-400 space-y-1">
+        <div className="flex justify-between">
+          <span>{formatDate(session.startedAt)}</span>
+          <span>{formatTimeOfDay(session.startedAt)} - {session.finishedAt ? formatTimeOfDay(session.finishedAt) : '--:--'}</span>
+        </div>
+        <div className="text-lg font-mono text-white mt-2">
+          {formatTime(elapsed)}
+        </div>
+      </div>
+    </button>
+  )
+}
+
+14. src/App.tsx
+tsximport { useWorkoutStore } from './store/workoutStore'
+import Sessions from './components/Sessions'
+
+function App() {
+  const activeSessionId = useWorkoutStore(state => state.activeSessionId)
+
+  if (activeSessionId) {
+    return <div className="min-h-screen bg-black text-white flex items-center justify-center">
+      <p>Active Session (TODO)</p>
+    </div>
+  }
+
+  return <Sessions />
+}
+
+export default App
