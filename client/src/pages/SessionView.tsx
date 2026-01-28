@@ -29,6 +29,16 @@ import { cn } from "@/lib/utils";
 import { useEffect, useMemo, useState } from "react";
 import { formatTime, getElapsed } from "@/lib/time";
 
+// Drawer (iOS-like sheet)
+import {
+  Drawer,
+  DrawerContent,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerDescription,
+  DrawerFooter,
+} from "@/components/ui/drawer";
+
 // dnd-kit
 import {
   DndContext,
@@ -44,6 +54,36 @@ import {
   arrayMove,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+
+function pad2(n: number) {
+  return String(n).padStart(2, "0");
+}
+
+function msToMMSS(ms: number) {
+  const totalSeconds = Math.max(0, Math.round(ms / 1000));
+  const mm = Math.floor(totalSeconds / 60);
+  const ss = totalSeconds % 60;
+  return `${pad2(mm)}:${pad2(ss)}`;
+}
+
+function normalizeToMMSS(input: string) {
+  const digits = input.replace(/\D/g, "").slice(0, 4); // mmss
+  const mm = digits.slice(0, 2);
+  const ss = digits.slice(2, 4);
+
+  if (digits.length <= 2) return `${mm.padEnd(2, "0")}:00`;
+  return `${mm}:${ss.padEnd(2, "0")}`;
+}
+
+function parseMMSS(value: string): number | null {
+  const m = value.match(/^(\d{2}):(\d{2})$/);
+  if (!m) return null;
+  const mm = Number(m[1]);
+  const ss = Number(m[2]);
+  if (Number.isNaN(mm) || Number.isNaN(ss)) return null;
+  if (ss > 59) return null;
+  return (mm * 60 + ss) * 1000;
+}
 
 function SortableExerciseRow(props: { id: string; children: React.ReactNode }) {
   const { id, children } = props;
@@ -75,7 +115,6 @@ function SortableExerciseRow(props: { id: string; children: React.ReactNode }) {
         <GripVertical className="w-5 h-5" />
       </button>
 
-      {/* Row content (with left padding to fit handle) */}
       <div className="pl-12">{children}</div>
     </div>
   );
@@ -98,15 +137,15 @@ export default function SessionView() {
   const [showExercise, setShowExercise] = useState(false);
   const [activeExerciseId, setActiveExerciseId] = useState<string | null>(null);
 
-  // --- Edit mode (Session) ---
-  const [isEditing, setIsEditing] = useState(false);
+  // Drawer edit mode
+  const [editOpen, setEditOpen] = useState(false);
+
+  // Drafts (edit session)
   const [draftSessionName, setDraftSessionName] = useState("");
-  const [draftDurationMinutes, setDraftDurationMinutes] = useState("");
+  const [draftDurationMMSS, setDraftDurationMMSS] = useState("00:00");
   const [draftExerciseNames, setDraftExerciseNames] = useState<
     Record<string, string>
   >({});
-
-  // NEW: draft order for exercises (list of ids)
   const [draftExerciseOrder, setDraftExerciseOrder] = useState<string[]>([]);
 
   if (!session) {
@@ -134,7 +173,6 @@ export default function SessionView() {
       : currentExercise
     : null;
 
-  // Helper: compute current session elapsed (ms)
   const sessionElapsed = useMemo(() => {
     return getElapsed(
       session.startedAt,
@@ -152,30 +190,25 @@ export default function SessionView() {
   // DnD sensors (works on iPhone)
   const sensors = useSensors(
     useSensor(PointerSensor, {
-      activationConstraint: { distance: 6 }, // prevents accidental drags while scrolling
+      activationConstraint: { distance: 6 },
     }),
   );
 
-  // When entering edit mode, prefill drafts
+  // Prefill drafts when opening drawer
   useEffect(() => {
-    if (!isEditing) return;
+    if (!editOpen) return;
 
     setDraftSessionName(session.name);
 
-    if (isFinished) {
-      const minutes = Math.round(sessionElapsed / 60000);
-      setDraftDurationMinutes(String(minutes));
-    } else {
-      setDraftDurationMinutes("");
-    }
+    if (isFinished) setDraftDurationMMSS(msToMMSS(sessionElapsed));
+    else setDraftDurationMMSS("00:00");
 
     const map: Record<string, string> = {};
     for (const ex of session.exercises) map[ex.id] = ex.name;
     setDraftExerciseNames(map);
 
-    // Prefill order from current session exercises
     setDraftExerciseOrder(session.exercises.map((ex) => ex.id));
-  }, [isEditing, session.name, session.exercises, isFinished, sessionElapsed]);
+  }, [editOpen, session.name, session.exercises, isFinished, sessionElapsed]);
 
   const handleStartExercise = () => {
     const exercise = createExercise.mutate({
@@ -199,41 +232,31 @@ export default function SessionView() {
     }
   };
 
-  const handleToggleEdit = () => {
+  const openEditDrawer = () => {
+    // ensure we're on session screen
     if (showExercise) {
       setShowExercise(false);
       setActiveExerciseId(null);
     }
-    setIsEditing((v) => !v);
+    setEditOpen(true);
   };
 
-  const handleCancelEdit = () => {
-    setIsEditing(false);
-  };
-
-  const handleSaveEdit = () => {
+  const saveEdit = () => {
     // 1) Session name
     const newName = draftSessionName.trim();
     if (newName && newName !== session.name) {
-      updateSession.mutate({
-        id: session.id,
-        name: newName,
-      });
+      updateSession.mutate({ id: session.id, name: newName });
     }
 
-    // 2) Session total time (ONLY for finished sessions)
-    if (isFinished && draftDurationMinutes.trim() !== "") {
-      const mins = Number.parseInt(draftDurationMinutes.trim(), 10);
-      if (!Number.isNaN(mins) && mins >= 0) {
-        const desiredElapsedMs = mins * 60_000;
+    // 2) Total time MM:SS (finished only)
+    if (isFinished) {
+      const desiredElapsedMs = parseMMSS(draftDurationMMSS);
+      if (desiredElapsedMs !== null) {
         const newFinishedAt =
           session.startedAt + session.totalPausedTime + desiredElapsedMs;
 
         if (session.finishedAt && newFinishedAt !== session.finishedAt) {
-          updateSession.mutate({
-            id: session.id,
-            finishedAt: newFinishedAt,
-          });
+          updateSession.mutate({ id: session.id, finishedAt: newFinishedAt });
         }
       }
     }
@@ -262,7 +285,7 @@ export default function SessionView() {
       });
     }
 
-    setIsEditing(false);
+    setEditOpen(false);
   };
 
   // If showing an exercise
@@ -288,12 +311,12 @@ export default function SessionView() {
     );
   }
 
-  // Build ordered exercise list for rendering while editing
-  const exercisesForRender = !isEditing
-    ? session.exercises
-    : draftExerciseOrder
-        .map((id) => session.exercises.find((ex) => ex.id === id))
-        .filter(Boolean);
+  const exercisesForRender =
+    draftExerciseOrder.length > 0
+      ? draftExerciseOrder
+          .map((id) => session.exercises.find((ex) => ex.id === id))
+          .filter(Boolean)
+      : session.exercises;
 
   return (
     <div className="min-h-screen bg-background">
@@ -308,33 +331,17 @@ export default function SessionView() {
 
             <Button
               variant="outline"
-              onClick={handleToggleEdit}
+              onClick={openEditDrawer}
               className="border-white/10"
             >
               <Pencil className="w-4 h-4 mr-2" />
-              {isEditing ? "Editing" : "Edit"}
+              Edit
             </Button>
           </div>
 
           <div className="flex items-center justify-between gap-4">
             <div className="flex-1">
-              {!isEditing ? (
-                <h1 className="text-3xl md:text-4xl font-bold">
-                  {session.name}
-                </h1>
-              ) : (
-                <div className="space-y-2">
-                  <label className="text-xs text-muted-foreground uppercase tracking-widest font-bold">
-                    Session name
-                  </label>
-                  <input
-                    className="w-full rounded-xl bg-background/60 border border-white/10 px-4 py-3 text-base"
-                    value={draftSessionName}
-                    onChange={(e) => setDraftSessionName(e.target.value)}
-                    placeholder="Session name"
-                  />
-                </div>
-              )}
+              <h1 className="text-3xl md:text-4xl font-bold">{session.name}</h1>
             </div>
 
             {!isFinished && (
@@ -358,72 +365,18 @@ export default function SessionView() {
             <p className="text-sm text-muted-foreground uppercase tracking-widest font-bold">
               Session Time
             </p>
-
-            {!isEditing ? (
-              <TimerDisplay
-                startedAt={session.startedAt}
-                finishedAt={session.finishedAt}
-                pausedAt={session.pausedAt}
-                totalPausedTime={session.totalPausedTime}
-                variant="huge"
-              />
-            ) : (
-              <div className="space-y-3">
-                <div className="text-4xl md:text-6xl font-mono font-bold">
-                  {formatTime(sessionElapsed)}
-                </div>
-
-                <div className="text-sm text-muted-foreground">
-                  {isFinished
-                    ? "Edit the total duration (minutes)."
-                    : "Total time cannot be edited while session is active."}
-                </div>
-
-                {isFinished && (
-                  <div className="max-w-xs mx-auto">
-                    <input
-                      className="w-full rounded-xl bg-background/60 border border-white/10 px-4 py-3 text-base"
-                      inputMode="numeric"
-                      value={draftDurationMinutes}
-                      onChange={(e) => setDraftDurationMinutes(e.target.value)}
-                      placeholder="e.g. 45"
-                    />
-                    <div className="text-xs text-muted-foreground mt-2">
-                      This changes the displayed total time only (by adjusting
-                      the session finish timestamp).
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
+            <TimerDisplay
+              startedAt={session.startedAt}
+              finishedAt={session.finishedAt}
+              pausedAt={session.pausedAt}
+              totalPausedTime={session.totalPausedTime}
+              variant="huge"
+            />
           </div>
         </div>
 
-        {/* Edit mode action bar */}
-        {isEditing && (
-          <div className="flex gap-3 mb-8">
-            <Button
-              onClick={handleSaveEdit}
-              size="lg"
-              className="flex-1 btn-primary"
-            >
-              <Save className="w-5 h-5 mr-2" />
-              Save changes
-            </Button>
-            <Button
-              onClick={handleCancelEdit}
-              size="lg"
-              variant="outline"
-              className="flex-1 btn-outline"
-            >
-              <X className="w-5 h-5 mr-2" />
-              Cancel
-            </Button>
-          </div>
-        )}
-
         {/* Session Controls */}
-        {!isFinished && !isEditing && (
+        {!isFinished && (
           <div className="flex flex-wrap gap-3 mb-8">
             <Button
               onClick={isPaused ? resume : pause}
@@ -456,7 +409,7 @@ export default function SessionView() {
         )}
 
         {/* Start/Continue Exercise */}
-        {!isFinished && !isEditing && !currentExercise && (
+        {!isFinished && !currentExercise && (
           <Button
             onClick={handleStartExercise}
             size="lg"
@@ -467,7 +420,7 @@ export default function SessionView() {
           </Button>
         )}
 
-        {!isFinished && !isEditing && currentExercise && (
+        {!isFinished && currentExercise && (
           <Button
             onClick={() => {
               setActiveExerciseId(currentExercise.id);
@@ -480,7 +433,7 @@ export default function SessionView() {
           </Button>
         )}
 
-        {/* Exercises List */}
+        {/* Exercises List (view mode) */}
         <div className="space-y-4">
           <h2 className="text-lg font-bold text-muted-foreground uppercase tracking-widest">
             Exercises
@@ -492,84 +445,6 @@ export default function SessionView() {
               <p className="text-muted-foreground">
                 No exercises yet. Start your first exercise!
               </p>
-            </div>
-          ) : isEditing ? (
-            <div className="space-y-3">
-              <div className="text-xs text-muted-foreground">
-                Drag the handle to reorder exercises.
-              </div>
-
-              <DndContext
-                sensors={sensors}
-                collisionDetection={closestCenter}
-                onDragEnd={({ active, over }) => {
-                  if (!over) return;
-                  if (active.id === over.id) return;
-
-                  const oldIndex = draftExerciseOrder.indexOf(
-                    String(active.id),
-                  );
-                  const newIndex = draftExerciseOrder.indexOf(String(over.id));
-                  if (oldIndex === -1 || newIndex === -1) return;
-
-                  setDraftExerciseOrder((items) =>
-                    arrayMove(items, oldIndex, newIndex),
-                  );
-                }}
-              >
-                <SortableContext
-                  items={draftExerciseOrder}
-                  strategy={verticalListSortingStrategy}
-                >
-                  {exercisesForRender.map((exercise: any) => {
-                    const exerciseElapsed = getElapsed(
-                      exercise.startedAt,
-                      exercise.finishedAt,
-                      exercise.pausedAt,
-                      exercise.totalPausedTime,
-                    );
-                    const setsCount = exercise.events.filter(
-                      (e: any) => e.type === "set",
-                    ).length;
-
-                    return (
-                      <SortableExerciseRow key={exercise.id} id={exercise.id}>
-                        <div className="w-full glass-card rounded-2xl p-6 transition-all">
-                          <div className="flex items-center justify-between">
-                            <div className="flex-1">
-                              <div className="flex items-center gap-3 mb-2">
-                                <input
-                                  className="w-full rounded-xl bg-background/60 border border-white/10 px-3 py-2 text-base"
-                                  value={
-                                    draftExerciseNames[exercise.id] ??
-                                    exercise.name
-                                  }
-                                  onChange={(e) =>
-                                    setDraftExerciseNames((prev) => ({
-                                      ...prev,
-                                      [exercise.id]: e.target.value,
-                                    }))
-                                  }
-                                />
-                                {exercise.finishedAt && (
-                                  <CheckCircle2 className="w-5 h-5 text-green-500" />
-                                )}
-                              </div>
-
-                              <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                                <span>{setsCount} sets</span>
-                                <span className="font-mono">
-                                  {formatTime(exerciseElapsed)}
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </SortableExerciseRow>
-                    );
-                  })}
-                </SortableContext>
-              </DndContext>
             </div>
           ) : (
             <div className="space-y-3">
@@ -605,7 +480,6 @@ export default function SessionView() {
                       <div className="flex-1">
                         <div className="flex items-center gap-3 mb-2">
                           <h3 className="text-lg font-bold">{exercise.name}</h3>
-
                           {isActive && (
                             <span className="px-2 py-0.5 rounded-full bg-primary/20 text-primary text-xs font-bold uppercase">
                               Active
@@ -631,6 +505,173 @@ export default function SessionView() {
           )}
         </div>
       </div>
+
+      {/* EDIT DRAWER (iOS-like) */}
+      <Drawer open={editOpen} onOpenChange={setEditOpen}>
+        <DrawerContent className="border-white/10">
+          <DrawerHeader className="text-left">
+            <DrawerTitle>Edit Session</DrawerTitle>
+            <DrawerDescription>
+              Update session name, time, and reorder exercises.
+            </DrawerDescription>
+          </DrawerHeader>
+
+          {/* Scrollable content */}
+          <div className="px-4 pb-2 max-h-[65vh] overflow-auto space-y-6">
+            {/* Session name */}
+            <div className="space-y-2">
+              <label className="text-xs text-muted-foreground uppercase tracking-widest font-bold">
+                Session name
+              </label>
+              <input
+                className="w-full rounded-xl bg-background/60 border border-white/10 px-4 py-3 text-base"
+                value={draftSessionName}
+                onChange={(e) => setDraftSessionName(e.target.value)}
+                placeholder="Session name"
+              />
+            </div>
+
+            {/* Session time */}
+            <div className="glass-card rounded-2xl p-5 border border-white/10">
+              <div className="text-center space-y-2">
+                <div className="text-xs text-muted-foreground uppercase tracking-widest font-bold">
+                  Session time
+                </div>
+                <div className="text-4xl font-mono font-bold">
+                  {formatTime(sessionElapsed)}
+                </div>
+                <div className="text-sm text-muted-foreground">
+                  {isFinished
+                    ? "Edit the total duration (mm:ss)."
+                    : "Time cannot be edited while session is active."}
+                </div>
+              </div>
+
+              {isFinished && (
+                <div className="mt-4">
+                  <input
+                    className="w-full rounded-xl bg-background/60 border border-white/10 px-4 py-3 text-base font-mono text-center tracking-widest"
+                    inputMode="numeric"
+                    value={draftDurationMMSS}
+                    onChange={(e) =>
+                      setDraftDurationMMSS(normalizeToMMSS(e.target.value))
+                    }
+                    placeholder="00:00"
+                  />
+                  <div className="text-xs text-muted-foreground mt-2 text-center">
+                    Format: <span className="font-mono">MM:SS</span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Exercises reorder + rename */}
+            {session.exercises.length > 0 && (
+              <div className="space-y-3">
+                <div className="text-xs text-muted-foreground uppercase tracking-widest font-bold">
+                  Exercises
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  Drag the handle to reorder. You can also rename.
+                </div>
+
+                <DndContext
+                  sensors={sensors}
+                  collisionDetection={closestCenter}
+                  onDragEnd={({ active, over }) => {
+                    if (!over) return;
+                    if (active.id === over.id) return;
+
+                    const oldIndex = draftExerciseOrder.indexOf(
+                      String(active.id),
+                    );
+                    const newIndex = draftExerciseOrder.indexOf(
+                      String(over.id),
+                    );
+                    if (oldIndex === -1 || newIndex === -1) return;
+
+                    setDraftExerciseOrder((items) =>
+                      arrayMove(items, oldIndex, newIndex),
+                    );
+                  }}
+                >
+                  <SortableContext
+                    items={draftExerciseOrder}
+                    strategy={verticalListSortingStrategy}
+                  >
+                    <div className="space-y-3">
+                      {exercisesForRender.map((exercise: any) => {
+                        const exerciseElapsed = getElapsed(
+                          exercise.startedAt,
+                          exercise.finishedAt,
+                          exercise.pausedAt,
+                          exercise.totalPausedTime,
+                        );
+                        const setsCount = exercise.events.filter(
+                          (e: any) => e.type === "set",
+                        ).length;
+
+                        return (
+                          <SortableExerciseRow
+                            key={exercise.id}
+                            id={exercise.id}
+                          >
+                            <div className="w-full glass-card rounded-2xl p-5 border border-white/10">
+                              <div className="space-y-2">
+                                <input
+                                  className="w-full rounded-xl bg-background/60 border border-white/10 px-3 py-2 text-base"
+                                  value={
+                                    draftExerciseNames[exercise.id] ??
+                                    exercise.name
+                                  }
+                                  onChange={(e) =>
+                                    setDraftExerciseNames((prev) => ({
+                                      ...prev,
+                                      [exercise.id]: e.target.value,
+                                    }))
+                                  }
+                                />
+
+                                <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                                  <span>{setsCount} sets</span>
+                                  <span className="font-mono">
+                                    {formatTime(exerciseElapsed)}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                          </SortableExerciseRow>
+                        );
+                      })}
+                    </div>
+                  </SortableContext>
+                </DndContext>
+              </div>
+            )}
+          </div>
+
+          {/* Sticky footer inside drawer */}
+          <DrawerFooter className="border-t border-white/10">
+            <div className="grid grid-cols-2 gap-3">
+              <Button
+                variant="outline"
+                onClick={() => setEditOpen(false)}
+                className="h-12 rounded-2xl"
+              >
+                <X className="w-4 h-4 mr-2" />
+                Cancel
+              </Button>
+              <Button
+                onClick={saveEdit}
+                className="h-12 rounded-2xl btn-primary"
+              >
+                <Save className="w-4 h-4 mr-2" />
+                Save
+              </Button>
+            </div>
+          </DrawerFooter>
+        </DrawerContent>
+      </Drawer>
     </div>
   );
 }
