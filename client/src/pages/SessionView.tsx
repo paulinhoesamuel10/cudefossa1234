@@ -56,46 +56,18 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 
-function pad2(n: number) {
-  return String(n).padStart(2, "0");
+function onlyDigits(s: string) {
+  return s.replace(/\D/g, "");
 }
 
-function msToMMSS(ms: number) {
-  const totalSeconds = Math.max(0, Math.round(ms / 1000));
-  const mm = Math.floor(totalSeconds / 60);
-  const ss = totalSeconds % 60;
-  return `${pad2(mm)}:${pad2(ss)}`;
-}
-
-function normalizeToMMSS(input: string) {
-  const digits = input.replace(/\D/g, "").slice(0, 4); // mmss
-  const mm = digits.slice(0, 2);
-  const ss = digits.slice(2, 4);
-
-  if (digits.length <= 2) return `${mm.padEnd(2, "0")}:00`;
-  return `${mm}:${ss.padEnd(2, "0")}`;
-}
-
-function parseMMSS(value: string): number | null {
-  const m = value.match(/^(\d{2}):(\d{2})$/);
-  if (!m) return null;
-  const mm = Number(m[1]);
-  const ss = Number(m[2]);
-  if (Number.isNaN(mm) || Number.isNaN(ss)) return null;
-  if (ss > 59) return null;
-  return (mm * 60 + ss) * 1000;
+function clamp(n: number, min: number, max: number) {
+  return Math.max(min, Math.min(max, n));
 }
 
 function SortableExerciseRow(props: { id: string; children: React.ReactNode }) {
   const { id, children } = props;
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id });
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
+    useSortable({ id });
 
   const style: React.CSSProperties = {
     transform: CSS.Transform.toString(transform),
@@ -105,16 +77,13 @@ function SortableExerciseRow(props: { id: string; children: React.ReactNode }) {
 
   return (
     <div ref={setNodeRef} style={style} className="relative">
-      {/* Drag handle (IMPORTANT: prevents scroll on touch) */}
+      {/* Drag handle (prevents scroll on touch) */}
       <button
         type="button"
         className="absolute left-3 top-1/2 -translate-y-1/2 p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-white/5 active:scale-[0.98]"
         aria-label="Drag to reorder"
         style={{ touchAction: "none" }}
-        onTouchStart={(e) => {
-          // Prevent the browser from treating it as a scroll gesture
-          e.preventDefault();
-        }}
+        onTouchStart={(e) => e.preventDefault()}
         {...attributes}
         {...listeners}
       >
@@ -148,7 +117,8 @@ export default function SessionView() {
 
   // Drafts (edit session)
   const [draftSessionName, setDraftSessionName] = useState("");
-  const [draftDurationMMSS, setDraftDurationMMSS] = useState("00:00");
+  const [draftMinutes, setDraftMinutes] = useState(""); // digits, optional
+  const [draftSeconds, setDraftSeconds] = useState(""); // digits, optional (empty => 00)
   const [draftExerciseNames, setDraftExerciseNames] = useState<
     Record<string, string>
   >({});
@@ -193,20 +163,15 @@ export default function SessionView() {
     session.totalPausedTime,
   ]);
 
-  // ✅ Sensors tuned for mobile:
-  // - Touch: press & hold (delay) before dragging (prevents accidental scroll)
+  // Sensors tuned for mobile:
+  // - Touch: press & hold (delay) before dragging (prevents scroll)
   // - Mouse: small distance
   const sensors = useSensors(
     useSensor(TouchSensor, {
-      activationConstraint: {
-        delay: 220,
-        tolerance: 8,
-      },
+      activationConstraint: { delay: 220, tolerance: 8 },
     }),
     useSensor(MouseSensor, {
-      activationConstraint: {
-        distance: 6,
-      },
+      activationConstraint: { distance: 6 },
     }),
   );
 
@@ -216,8 +181,18 @@ export default function SessionView() {
 
     setDraftSessionName(session.name);
 
-    if (isFinished) setDraftDurationMMSS(msToMMSS(sessionElapsed));
-    else setDraftDurationMMSS("00:00");
+    // Prefill time only if finished
+    if (isFinished) {
+      const totalSeconds = Math.max(0, Math.round(sessionElapsed / 1000));
+      const mm = Math.floor(totalSeconds / 60);
+      const ss = totalSeconds % 60;
+
+      setDraftMinutes(String(mm)); // minutes can be any length
+      setDraftSeconds(ss === 0 ? "" : String(ss)); // optional: empty means 00
+    } else {
+      setDraftMinutes("");
+      setDraftSeconds("");
+    }
 
     const map: Record<string, string> = {};
     for (const ex of session.exercises) map[ex.id] = ex.name;
@@ -249,6 +224,7 @@ export default function SessionView() {
   };
 
   const openEditDrawer = () => {
+    // ensure we're on session screen
     if (showExercise) {
       setShowExercise(false);
       setActiveExerciseId(null);
@@ -257,14 +233,24 @@ export default function SessionView() {
   };
 
   const saveEdit = () => {
+    // 1) Session name
     const newName = draftSessionName.trim();
     if (newName && newName !== session.name) {
       updateSession.mutate({ id: session.id, name: newName });
     }
 
+    // 2) Total time (finished only) using Minutes + Seconds
     if (isFinished) {
-      const desiredElapsedMs = parseMMSS(draftDurationMMSS);
-      if (desiredElapsedMs !== null) {
+      const mmStr = onlyDigits(draftMinutes);
+      const ssStr = onlyDigits(draftSeconds);
+
+      const mm = mmStr === "" ? 0 : Number.parseInt(mmStr, 10);
+      const ssRaw = ssStr === "" ? 0 : Number.parseInt(ssStr, 10);
+
+      if (!Number.isNaN(mm) && !Number.isNaN(ssRaw)) {
+        const ss = clamp(ssRaw, 0, 59); // enforce 00–59
+        const desiredElapsedMs = (mm * 60 + ss) * 1000;
+
         const newFinishedAt =
           session.startedAt + session.totalPausedTime + desiredElapsedMs;
 
@@ -274,6 +260,7 @@ export default function SessionView() {
       }
     }
 
+    // 3) Exercise names
     for (const ex of session.exercises) {
       const draft = (draftExerciseNames[ex.id] ?? ex.name).trim();
       if (draft && draft !== ex.name) {
@@ -285,10 +272,10 @@ export default function SessionView() {
       }
     }
 
+    // 4) Exercise order
     if (
       draftExerciseOrder.length === session.exercises.length &&
-      draftExerciseOrder.join("|") !==
-        session.exercises.map((e) => e.id).join("|")
+      draftExerciseOrder.join("|") !== session.exercises.map((e) => e.id).join("|")
     ) {
       reorderExercises.mutate({
         sessionId: session.id,
@@ -299,6 +286,7 @@ export default function SessionView() {
     setEditOpen(false);
   };
 
+  // If showing an exercise
   if (exerciseToShow && !exerciseToShow.finishedAt) {
     return (
       <div className="min-h-screen bg-background">
@@ -466,16 +454,15 @@ export default function SessionView() {
                   exercise.totalPausedTime,
                 );
                 const isActive = !exercise.finishedAt;
-                const setsCount = exercise.events.filter(
-                  (e) => e.type === "set",
-                ).length;
+                const setsCount = exercise.events.filter((e) => e.type === "set")
+                  .length;
 
                 return (
                   <div
                     key={exercise.id}
                     className={cn(
                       "w-full glass-card rounded-2xl p-6 transition-all",
-                      isActive && "hover:border-primary/50 cursor-pointer",
+                      isActive && "hover:border-primary/50 cursor-pointer"
                     )}
                     onClick={() => {
                       if (isActive) {
@@ -558,17 +545,51 @@ export default function SessionView() {
 
               {isFinished && (
                 <div className="mt-4">
-                  <input
-                    className="w-full rounded-xl bg-background/60 border border-white/10 px-4 py-3 text-base font-mono text-center tracking-widest"
-                    inputMode="numeric"
-                    value={draftDurationMMSS}
-                    onChange={(e) =>
-                      setDraftDurationMMSS(normalizeToMMSS(e.target.value))
-                    }
-                    placeholder="00:00"
-                  />
+                  <div className="flex items-center justify-center gap-2">
+                    <div className="flex-1">
+                      <label className="text-xs text-muted-foreground">MM</label>
+                      <input
+                        className="w-full rounded-xl bg-background/60 border border-white/10 px-4 py-3 text-base font-mono text-center"
+                        inputMode="numeric"
+                        placeholder="00"
+                        value={draftMinutes}
+                        onChange={(e) =>
+                          setDraftMinutes(onlyDigits(e.target.value))
+                        }
+                      />
+                    </div>
+
+                    <div className="pt-5 text-2xl font-mono text-muted-foreground">
+                      :
+                    </div>
+
+                    <div className="flex-1">
+                      <label className="text-xs text-muted-foreground">SS</label>
+                      <input
+                        className="w-full rounded-xl bg-background/60 border border-white/10 px-4 py-3 text-base font-mono text-center"
+                        inputMode="numeric"
+                        placeholder="00"
+                        value={draftSeconds}
+                        onChange={(e) => {
+                          const digits = onlyDigits(e.target.value);
+                          // allow empty; if not empty, keep it reasonable (0-59) but do not force formatting
+                          if (digits === "") {
+                            setDraftSeconds("");
+                            return;
+                          }
+                          const n = Number.parseInt(digits, 10);
+                          if (Number.isNaN(n)) {
+                            setDraftSeconds("");
+                            return;
+                          }
+                          setDraftSeconds(String(clamp(n, 0, 59)));
+                        }}
+                      />
+                    </div>
+                  </div>
+
                   <div className="text-xs text-muted-foreground mt-2 text-center">
-                    Format: <span className="font-mono">MM:SS</span>
+                    Seconds are optional (empty = 00). Valid range: 0–59.
                   </div>
                 </div>
               )}
@@ -581,7 +602,7 @@ export default function SessionView() {
                   Exercises
                 </div>
                 <div className="text-xs text-muted-foreground">
-                  Hold the handle for a moment, then drag to reorder.
+                  Hold the handle briefly, then drag to reorder.
                 </div>
 
                 <DndContext
@@ -592,12 +613,8 @@ export default function SessionView() {
                     if (!over) return;
                     if (active.id === over.id) return;
 
-                    const oldIndex = draftExerciseOrder.indexOf(
-                      String(active.id),
-                    );
-                    const newIndex = draftExerciseOrder.indexOf(
-                      String(over.id),
-                    );
+                    const oldIndex = draftExerciseOrder.indexOf(String(active.id));
+                    const newIndex = draftExerciseOrder.indexOf(String(over.id));
                     if (oldIndex === -1 || newIndex === -1) return;
 
                     setDraftExerciseOrder((items) =>
@@ -622,17 +639,13 @@ export default function SessionView() {
                         ).length;
 
                         return (
-                          <SortableExerciseRow
-                            key={exercise.id}
-                            id={exercise.id}
-                          >
+                          <SortableExerciseRow key={exercise.id} id={exercise.id}>
                             <div className="w-full glass-card rounded-2xl p-5 border border-white/10">
                               <div className="space-y-2">
                                 <input
                                   className="w-full rounded-xl bg-background/60 border border-white/10 px-3 py-2 text-base"
                                   value={
-                                    draftExerciseNames[exercise.id] ??
-                                    exercise.name
+                                    draftExerciseNames[exercise.id] ?? exercise.name
                                   }
                                   onChange={(e) =>
                                     setDraftExerciseNames((prev) => ({
@@ -670,10 +683,7 @@ export default function SessionView() {
                 <X className="w-4 h-4 mr-2" />
                 Cancel
               </Button>
-              <Button
-                onClick={saveEdit}
-                className="h-12 rounded-2xl btn-primary"
-              >
+              <Button onClick={saveEdit} className="h-12 rounded-2xl btn-primary">
                 <Save className="w-4 h-4 mr-2" />
                 Save
               </Button>
