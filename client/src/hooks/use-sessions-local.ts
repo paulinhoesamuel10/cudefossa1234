@@ -17,8 +17,7 @@ export function useSessions() {
   };
 }
 
-// ✅ Hook para pegar uma sessão específica (REACTIVE)
-// Assina mudanças na store e re-renderiza quando a sessão mudar.
+// Hook para pegar uma sessão específica (reativo)
 export function useSession(id: string | number) {
   const session = useWorkoutStore(
     (state) => state.sessions.find((s) => s.id === String(id)) || null,
@@ -46,34 +45,35 @@ export function useCreateSession() {
   };
 }
 
-// Hook para atualizar sessão
+// ✅ Hook para atualizar sessão (agora aceita name, finishedAt, totalPausedTime, etc.)
 export function useUpdateSession() {
   const updateSession = useWorkoutStore((state) => state.updateSession);
   const finishSession = useWorkoutStore((state) => state.finishSession);
 
   return {
-    mutate: (data: {
-      id: string | number;
-      status?: string;
-      finishedAt?: number;
-      pausedAt?: number;
-    }) => {
+    mutate: (data: { id: string | number; [key: string]: any }) => {
       const id = String(data.id);
+
+      // Se explicitamente pedirem status finished, usa finishSession
       if (data.status === "finished") {
         finishSession(id);
-      } else {
-        const { id: _, ...updates } = data;
-        updateSession(id, updates as any);
+        return;
       }
+
+      // Caso contrário, atualiza campos livres
+      const { id: _, ...updates } = data;
+      updateSession(id, updates as any);
     },
-    mutateAsync: async (data: any) => {
+    mutateAsync: async (data: { id: string | number; [key: string]: any }) => {
       const id = String(data.id);
+
       if (data.status === "finished") {
         finishSession(id);
-      } else {
-        const { id: _, ...updates } = data;
-        updateSession(id, updates as any);
+        return data;
       }
+
+      const { id: _, ...updates } = data;
+      updateSession(id, updates as any);
       return data;
     },
     isPending: false,
