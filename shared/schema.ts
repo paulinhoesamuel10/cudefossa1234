@@ -34,6 +34,11 @@ export const events = pgTable("events", {
   finishedAt: bigint("finished_at", { mode: "number" }),
   pausedAt: bigint("paused_at", { mode: "number" }),
   totalPausedTime: bigint("total_paused_time", { mode: "number" }).default(0).notNull(),
+  reps: integer("reps"),
+  weightKg: text("weight_kg"),
+  rir: integer("rir"),
+  rpe: text("rpe"),
+  notes: text("notes"),
 });
 
 // === RELATIONS ===
