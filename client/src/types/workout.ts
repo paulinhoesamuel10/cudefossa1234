@@ -1,308 +1,56 @@
-import { create } from "zustand";
-import { nanoid } from "nanoid";
-import { Session, Exercise, Event } from "../types/workout";
+export type SessionStatus = "running" | "paused" | "finished";
 
-interface WorkoutState {
-  sessions: Session[];
+export type EventType = "set" | "rest";
 
-  // Session actions
-  createSession: (name?: string) => Session;
-  updateSession: (
-    id: string,
-    updates: Partial<Omit<Session, "id" | "exercises">>,
-  ) => void;
-  finishSession: (id: string) => void;
-  pauseSession: (id: string) => void;
-  resumeSession: (id: string) => void;
-  deleteSession: (id: string) => void;
+export interface Event {
+  id: string;
+  type: EventType;
+  exerciseId: string;
 
-  // Exercise actions
-  createExercise: (sessionId: string, name?: string) => Exercise;
-  updateExercise: (
-    id: string,
-    sessionId: string,
-    updates: Partial<Omit<Exercise, "id" | "events">>,
-  ) => void;
-  finishExercise: (id: string, sessionId: string) => void;
+  startedAt: number;
+  finishedAt: number | null;
 
-  // Event actions
-  createEvent: (
-    exerciseId: string,
-    sessionId: string,
-    type: "set" | "rest",
-  ) => Event;
-  updateEvent: (
-    id: string,
-    exerciseId: string,
-    sessionId: string,
-    updates: Partial<Omit<Event, "id">>,
-  ) => void;
+  pausedAt: number | null;
+  totalPausedTime: number;
 
-  // Queries
-  getSession: (id: string) => Session | null;
-  getSessions: () => Session[];
+  // Execution capture (only meaningful for type === "set")
+  reps?: number;
+  rir?: number;
+  rpe?: string; // allow "7.5"
+  notes?: string;
 
-  // Persistence
-  loadFromStorage: () => void;
-  saveToStorage: () => void;
+  // weight field: support both camelCase & snake_case for compatibility
+  weightKg?: string; // allow "22.5"
+  weight_kg?: string; // legacy/DB naming compatibility
 }
 
-export const useWorkoutStore = create<WorkoutState>((set, get) => ({
-  sessions: [],
+export interface Exercise {
+  id: string;
+  name: string;
+  sessionId: string;
 
-  createSession: (name?: string) => {
-    const now = Date.now();
-    const sessions = get().sessions;
+  startedAt: number;
+  finishedAt: number | null;
 
-    const newSession: Session = {
-      id: nanoid(),
-      name: name || `Session ${sessions.length + 1}`,
-      startedAt: now,
-      finishedAt: null,
-      pausedAt: null,
-      totalPausedTime: 0,
-      status: "running",
-      exercises: [],
-    };
+  pausedAt: number | null;
+  totalPausedTime: number;
 
-    set({ sessions: [...sessions, newSession] });
-    get().saveToStorage();
-    return newSession;
-  },
+  events: Event[];
+}
 
-  updateSession: (id, updates) => {
-    set((state) => ({
-      sessions: state.sessions.map((s) =>
-        s.id === id ? { ...s, ...updates } : s,
-      ),
-    }));
-    get().saveToStorage();
-  },
+export interface Session {
+  id: string;
+  name: string;
 
-  finishSession: (id) => {
-    set((state) => ({
-      sessions: state.sessions.map((s) =>
-        s.id === id
-          ? { ...s, finishedAt: Date.now(), status: "finished" as const }
-          : s,
-      ),
-    }));
-    get().saveToStorage();
-  },
+  startedAt: number;
+  finishedAt: number | null;
 
-  pauseSession: (id) => {
-    const now = Date.now();
-    set((state) => ({
-      sessions: state.sessions.map((s) => {
-        if (s.id !== id) return s;
+  pausedAt: number | null;
+  totalPausedTime: number;
 
-        const updatedExercises = s.exercises.map((ex) => {
-          if (ex.finishedAt) return ex;
+  status: SessionStatus;
+  exercises: Exercise[];
+}
 
-          const updatedEvents = ex.events.map((ev) => {
-            if (ev.finishedAt || ev.pausedAt) return ev;
-            return { ...ev, pausedAt: now };
-          });
-
-          return { ...ex, pausedAt: now, events: updatedEvents };
-        });
-
-        return {
-          ...s,
-          pausedAt: now,
-          status: "paused" as const,
-          exercises: updatedExercises,
-        };
-      }),
-    }));
-    get().saveToStorage();
-  },
-
-  resumeSession: (id) => {
-    const now = Date.now();
-    set((state) => ({
-      sessions: state.sessions.map((s) => {
-        if (s.id !== id || !s.pausedAt) return s;
-
-        const pauseDuration = now - s.pausedAt;
-
-        const updatedExercises = s.exercises.map((ex) => {
-          if (ex.finishedAt || !ex.pausedAt) return ex;
-
-          const updatedEvents = ex.events.map((ev) => {
-            if (ev.finishedAt || !ev.pausedAt) return ev;
-            return {
-              ...ev,
-              totalPausedTime: ev.totalPausedTime + (now - ev.pausedAt),
-              pausedAt: null,
-            };
-          });
-
-          return {
-            ...ex,
-            totalPausedTime: ex.totalPausedTime + pauseDuration,
-            pausedAt: null,
-            events: updatedEvents,
-          };
-        });
-
-        return {
-          ...s,
-          totalPausedTime: s.totalPausedTime + pauseDuration,
-          pausedAt: null,
-          status: "running" as const,
-          exercises: updatedExercises,
-        };
-      }),
-    }));
-    get().saveToStorage();
-  },
-
-  deleteSession: (id) => {
-    set((state) => ({
-      sessions: state.sessions.filter((s) => s.id !== id),
-    }));
-    get().saveToStorage();
-  },
-
-  createExercise: (sessionId, name) => {
-    const session = get().sessions.find((s) => s.id === sessionId);
-    if (!session) throw new Error("Session not found");
-
-    const exerciseNumber = session.exercises.length + 1;
-
-    const newExercise: Exercise = {
-      id: nanoid(),
-      name: name || `Exercise ${exerciseNumber}`,
-      sessionId,
-      startedAt: Date.now(),
-      finishedAt: null,
-      pausedAt: null,
-      totalPausedTime: 0,
-      events: [],
-    };
-
-    set((state) => ({
-      sessions: state.sessions.map((s) =>
-        s.id === sessionId
-          ? { ...s, exercises: [...s.exercises, newExercise] }
-          : s,
-      ),
-    }));
-    get().saveToStorage();
-    return newExercise;
-  },
-
-  updateExercise: (id, sessionId, updates) => {
-    set((state) => ({
-      sessions: state.sessions.map((s) =>
-        s.id === sessionId
-          ? {
-              ...s,
-              exercises: s.exercises.map((ex) =>
-                ex.id === id ? { ...ex, ...updates } : ex,
-              ),
-            }
-          : s,
-      ),
-    }));
-    get().saveToStorage();
-  },
-
-  finishExercise: (id, sessionId) => {
-    set((state) => ({
-      sessions: state.sessions.map((s) =>
-        s.id === sessionId
-          ? {
-              ...s,
-              exercises: s.exercises.map((ex) =>
-                ex.id === id ? { ...ex, finishedAt: Date.now() } : ex,
-              ),
-            }
-          : s,
-      ),
-    }));
-    get().saveToStorage();
-  },
-
-  createEvent: (exerciseId, sessionId, type) => {
-    const newEvent: Event = {
-      id: nanoid(),
-      type,
-      exerciseId,
-      startedAt: Date.now(),
-      finishedAt: null,
-      pausedAt: null,
-      totalPausedTime: 0,
-    };
-
-    set((state) => ({
-      sessions: state.sessions.map((s) =>
-        s.id === sessionId
-          ? {
-              ...s,
-              exercises: s.exercises.map((ex) =>
-                ex.id === exerciseId
-                  ? { ...ex, events: [...ex.events, newEvent] }
-                  : ex,
-              ),
-            }
-          : s,
-      ),
-    }));
-    get().saveToStorage();
-    return newEvent;
-  },
-
-  updateEvent: (id, exerciseId, sessionId, updates) => {
-    set((state) => ({
-      sessions: state.sessions.map((s) =>
-        s.id === sessionId
-          ? {
-              ...s,
-              exercises: s.exercises.map((ex) =>
-                ex.id === exerciseId
-                  ? {
-                      ...ex,
-                      events: ex.events.map((ev) =>
-                        ev.id === id ? { ...ev, ...updates } : ev,
-                      ),
-                    }
-                  : ex,
-              ),
-            }
-          : s,
-      ),
-    }));
-    get().saveToStorage();
-  },
-
-  getSession: (id) => {
-    return get().sessions.find((s) => s.id === id) || null;
-  },
-
-  getSessions: () => {
-    return get().sessions;
-  },
-
-  loadFromStorage: () => {
-    try {
-      const stored = localStorage.getItem("workout-timer-data");
-      if (stored) {
-        const data = JSON.parse(stored);
-        set({ sessions: data.sessions || [] });
-      }
-    } catch (error) {
-      console.error("Failed to load from storage:", error);
-    }
-  },
-
-  saveToStorage: () => {
-    try {
-      const { sessions } = get();
-      localStorage.setItem("workout-timer-data", JSON.stringify({ sessions }));
-    } catch (error) {
-      console.error("Failed to save to storage:", error);
-    }
-  },
-}));
+// For your current app, Exercise already includes events
+export type ExerciseWithEvents = Exercise;
