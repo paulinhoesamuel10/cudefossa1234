@@ -17,10 +17,12 @@ export function useSessions() {
   };
 }
 
-// Hook para pegar uma sessão específica
+// ✅ Hook para pegar uma sessão específica (REACTIVE)
+// Assina mudanças na store e re-renderiza quando a sessão mudar.
 export function useSession(id: string | number) {
-  const getSession = useWorkoutStore((state) => state.getSession);
-  const session = getSession(String(id));
+  const session = useWorkoutStore(
+    (state) => state.sessions.find((s) => s.id === String(id)) || null,
+  );
 
   return {
     data: session,
@@ -35,7 +37,7 @@ export function useCreateSession() {
 
   return {
     mutate: (data: { name?: string }) => {
-      createSession(data.name);
+      return createSession(data.name);
     },
     mutateAsync: async (data: { name?: string }) => {
       return createSession(data.name);

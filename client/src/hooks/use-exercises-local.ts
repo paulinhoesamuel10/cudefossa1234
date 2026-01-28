@@ -6,7 +6,7 @@ export function useCreateExercise() {
 
   return {
     mutate: (data: { sessionId: string | number; name?: string }) => {
-      createExercise(String(data.sessionId), data.name);
+      return createExercise(String(data.sessionId), data.name);
     },
     mutateAsync: async (data: {
       sessionId: string | number;
@@ -66,7 +66,11 @@ export function useCreateEvent() {
       sessionId: string | number;
       type: "set" | "rest";
     }) => {
-      createEvent(String(data.exerciseId), String(data.sessionId), data.type);
+      return createEvent(
+        String(data.exerciseId),
+        String(data.sessionId),
+        data.type,
+      );
     },
     mutateAsync: async (data: {
       exerciseId: string | number;
@@ -93,9 +97,9 @@ export function useUpdateEvent() {
       exerciseId?: string | number;
       sessionId: string | number;
       finishedAt?: number;
+      [key: string]: any;
     }) => {
       const { exerciseId, ...rest } = data;
-      // Precisamos do exerciseId - se não vier, tentamos encontrar
       if (!exerciseId) {
         console.error("exerciseId is required for updateEvent");
         return;
@@ -112,11 +116,10 @@ export function useUpdateEvent() {
       exerciseId?: string | number;
       sessionId: string | number;
       finishedAt?: number;
+      [key: string]: any;
     }) => {
       const { exerciseId, ...rest } = data;
-      if (!exerciseId) {
-        throw new Error("exerciseId is required");
-      }
+      if (!exerciseId) throw new Error("exerciseId is required");
       updateEvent(
         String(data.id),
         String(exerciseId),
