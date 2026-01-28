@@ -20,8 +20,6 @@ export function useSessions() {
 // Hook para pegar uma sessão específica
 export function useSession(id: string | number) {
   const getSession = useWorkoutStore((state) => state.getSession);
-  const sessions = useWorkoutStore((state) => state.sessions);
-
   const session = getSession(String(id));
 
   return {
@@ -74,6 +72,22 @@ export function useUpdateSession() {
         const { id: _, ...updates } = data;
         updateSession(id, updates as any);
       }
+      return data;
+    },
+    isPending: false,
+  };
+}
+
+// Hook para deletar sessão
+export function useDeleteSession() {
+  const deleteSession = useWorkoutStore((state) => state.deleteSession);
+
+  return {
+    mutate: (data: { id: string | number }) => {
+      deleteSession(String(data.id));
+    },
+    mutateAsync: async (data: { id: string | number }) => {
+      deleteSession(String(data.id));
       return data;
     },
     isPending: false,

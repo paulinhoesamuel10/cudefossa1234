@@ -1,9 +1,12 @@
+import { useEffect, useState } from "react";
 import { type Session } from "../types/workout";
 import { formatTime, getElapsed } from "@/lib/time";
 import { useLocation } from "wouter";
-import { Play, Pause, Clock, CheckCircle2 } from "lucide-react";
+import { Play, Pause, Clock, CheckCircle2, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
+import { Button } from "@/components/ui/button";
+import { useDeleteSession } from "@/hooks/use-sessions-local";
 
 interface SessionCardProps {
   session: Session;
@@ -11,6 +14,22 @@ interface SessionCardProps {
 
 export function SessionCard({ session }: SessionCardProps) {
   const [, setLocation] = useLocation();
+  const deleteSession = useDeleteSession();
+
+  const isActive = session.status !== "finished";
+  const isPaused = session.status === "paused";
+
+  // Force re-render every second ONLY when session is actively running
+  const [, forceTick] = useState(0);
+  useEffect(() => {
+    if (!isActive || isPaused) return;
+
+    const id = window.setInterval(() => {
+      forceTick((t) => t + 1);
+    }, 1000);
+
+    return () => window.clearInterval(id);
+  }, [isActive, isPaused]);
 
   const elapsed = getElapsed(
     session.startedAt,
@@ -19,13 +38,22 @@ export function SessionCard({ session }: SessionCardProps) {
     session.totalPausedTime,
   );
 
-  const isActive = session.status !== "finished";
-  const isPaused = session.status === "paused";
-
   const exerciseCount = session.exercises.length;
   const completedExercises = session.exercises.filter(
     (ex) => ex.finishedAt,
   ).length;
+
+  const handleDelete = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    const ok = window.confirm(
+      `Delete session "${session.name}"? This cannot be undone.`,
+    );
+    if (!ok) return;
+
+    deleteSession.mutate({ id: session.id });
+  };
 
   return (
     <button
@@ -43,30 +71,44 @@ export function SessionCard({ session }: SessionCardProps) {
           </p>
         </div>
 
-        {isActive ? (
-          <span
-            className={cn(
-              "px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider flex items-center gap-1.5",
-              isPaused
-                ? "bg-yellow-500/10 text-yellow-500 border border-yellow-500/20"
-                : "bg-primary/10 text-primary border border-primary/20 animate-pulse",
-            )}
+        <div className="flex items-center gap-2">
+          {/* Status */}
+          {isActive ? (
+            <span
+              className={cn(
+                "px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider flex items-center gap-1.5",
+                isPaused
+                  ? "bg-yellow-500/10 text-yellow-500 border border-yellow-500/20"
+                  : "bg-primary/10 text-primary border border-primary/20 animate-pulse",
+              )}
+            >
+              {isPaused ? (
+                <>
+                  <Pause className="w-3 h-3" />
+                  Paused
+                </>
+              ) : (
+                <>
+                  <Play className="w-3 h-3 fill-current" />
+                  Active
+                </>
+              )}
+            </span>
+          ) : (
+            <CheckCircle2 className="w-6 h-6 text-green-500" />
+          )}
+
+          {/* Delete */}
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={handleDelete}
+            className="h-9 w-9 text-red-400 hover:text-red-300 hover:bg-red-500/10"
+            title="Delete session"
           >
-            {isPaused ? (
-              <>
-                <Pause className="w-3 h-3" />
-                Paused
-              </>
-            ) : (
-              <>
-                <Play className="w-3 h-3 fill-current" />
-                Active
-              </>
-            )}
-          </span>
-        ) : (
-          <CheckCircle2 className="w-6 h-6 text-green-500" />
-        )}
+            <Trash2 className="w-4 h-4" />
+          </Button>
+        </div>
       </div>
 
       <div className="flex items-center gap-4 mb-4">

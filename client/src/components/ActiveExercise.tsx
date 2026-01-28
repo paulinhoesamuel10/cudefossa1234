@@ -5,8 +5,8 @@ import {
   useUpdateEvent,
 } from "@/hooks/use-exercises-local";
 import { TimerDisplay } from "./TimerDisplay";
-import { type ExerciseWithEvents, type Event } from "../types/workout";
-import { Play, Pause, Square, SkipForward, CheckCircle2 } from "lucide-react";
+import { type ExerciseWithEvents } from "../types/workout";
+import { Play, SkipForward, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { formatTime, getElapsed } from "@/lib/time";
@@ -23,9 +23,78 @@ export function ActiveExercise({ exercise, sessionId }: ActiveExerciseProps) {
 
   // Find if there's an active event (not finished)
   const activeEvent = exercise.events.find((e) => !e.finishedAt);
-  const lastEvent = exercise.events[exercise.events.length - 1];
 
   const isExerciseFinished = !!exercise.finishedAt;
+
+  // --- Execution Capture (Set logging) ---
+  const [editingSetId, setEditingSetId] = useState<string | number | null>(
+    null,
+  );
+  const [setReps, setSetReps] = useState<string>("");
+  const [setWeightKg, setSetWeightKg] = useState<string>("");
+  const [setRir, setSetRir] = useState<string>("");
+  const [setRpe, setSetRpe] = useState<string>("");
+  const [setNotes, setSetNotes] = useState<string>("");
+
+  const openSetEditor = (eventId: string | number) => {
+    const ev = exercise.events.find((e) => e.id === eventId);
+    setEditingSetId(eventId);
+
+    // Prefill if already exists (support both camelCase and snake_case)
+    setSetReps(
+      ev && (ev as any).reps !== undefined && (ev as any).reps !== null
+        ? String((ev as any).reps)
+        : "",
+    );
+    setSetWeightKg(
+      ev ? String((ev as any).weightKg ?? (ev as any).weight_kg ?? "") : "",
+    );
+    setSetRir(
+      ev && (ev as any).rir !== undefined && (ev as any).rir !== null
+        ? String((ev as any).rir)
+        : "",
+    );
+    setSetRpe(ev ? String((ev as any).rpe ?? "") : "");
+    setSetNotes(ev ? String((ev as any).notes ?? "") : "");
+  };
+
+  const closeSetEditor = () => {
+    setEditingSetId(null);
+    setSetReps("");
+    setSetWeightKg("");
+    setSetRir("");
+    setSetRpe("");
+    setSetNotes("");
+  };
+
+  const handleSaveSetExecution = () => {
+    if (!editingSetId) return;
+
+    const reps =
+      setReps.trim() === "" ? undefined : Number.parseInt(setReps, 10);
+    const rir = setRir.trim() === "" ? undefined : Number.parseInt(setRir, 10);
+
+    // Keep weightKg + rpe as strings (allow decimals like 22.5 / 7.5)
+    const weightKg = setWeightKg.trim() === "" ? undefined : setWeightKg.trim();
+    const rpe = setRpe.trim() === "" ? undefined : setRpe.trim();
+    const notes = setNotes.trim() === "" ? undefined : setNotes.trim();
+
+    // Send both camelCase and snake_case for safety until we confirm the exact field name
+    updateEvent.mutate({
+      id: editingSetId,
+      exerciseId: exercise.id,
+      sessionId,
+      reps,
+      rir,
+      rpe,
+      notes,
+      weightKg,
+      weight_kg: weightKg,
+    } as any);
+
+    closeSetEditor();
+  };
+  // --- end Execution Capture ---
 
   const handleFinishExercise = () => {
     // Finish active event if any
@@ -35,7 +104,7 @@ export function ActiveExercise({ exercise, sessionId }: ActiveExerciseProps) {
         exerciseId: exercise.id,
         sessionId,
         finishedAt: Date.now(),
-      });
+      } as any);
     }
 
     updateExercise.mutate({
@@ -55,10 +124,13 @@ export function ActiveExercise({ exercise, sessionId }: ActiveExerciseProps) {
         exerciseId: exercise.id,
         sessionId,
         finishedAt: now,
-      });
+      } as any);
 
-      // If it was a set, start a rest automatically
+      // If it was a set, start a rest automatically AND open set editor
       if (activeEvent.type === "set") {
+        // Open editor for the set that just finished
+        openSetEditor(activeEvent.id);
+
         createEvent.mutate({
           sessionId,
           exerciseId: exercise.id,
@@ -190,6 +262,96 @@ export function ActiveExercise({ exercise, sessionId }: ActiveExerciseProps) {
         </div>
       </div>
 
+      {/* Set Execution Editor (Minimal MVP UI) */}
+      {editingSetId && (
+        <div className="rounded-2xl border border-white/10 bg-secondary/20 p-5">
+          <div className="flex items-center justify-between gap-4 mb-4">
+            <div>
+              <h4 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">
+                Log This Set
+              </h4>
+              <div className="text-xs text-muted-foreground">
+                Add reps / weight / RIR / RPE / notes (optional)
+              </div>
+            </div>
+            <Button variant="ghost" onClick={closeSetEditor}>
+              Close
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="space-y-1">
+              <label className="text-xs text-muted-foreground">Reps</label>
+              <input
+                className="w-full rounded-lg bg-background/60 border border-white/10 px-3 py-2 text-sm"
+                inputMode="numeric"
+                placeholder="e.g. 10"
+                value={setReps}
+                onChange={(e) => setSetReps(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs text-muted-foreground">
+                Weight (kg)
+              </label>
+              <input
+                className="w-full rounded-lg bg-background/60 border border-white/10 px-3 py-2 text-sm"
+                inputMode="decimal"
+                placeholder="e.g. 22.5"
+                value={setWeightKg}
+                onChange={(e) => setSetWeightKg(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs text-muted-foreground">RIR</label>
+              <input
+                className="w-full rounded-lg bg-background/60 border border-white/10 px-3 py-2 text-sm"
+                inputMode="numeric"
+                placeholder="e.g. 2"
+                value={setRir}
+                onChange={(e) => setSetRir(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs text-muted-foreground">RPE</label>
+              <input
+                className="w-full rounded-lg bg-background/60 border border-white/10 px-3 py-2 text-sm"
+                inputMode="decimal"
+                placeholder="e.g. 8 or 7.5"
+                value={setRpe}
+                onChange={(e) => setSetRpe(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="mt-3 space-y-1">
+            <label className="text-xs text-muted-foreground">Notes</label>
+            <textarea
+              className="w-full min-h-[70px] rounded-lg bg-background/60 border border-white/10 px-3 py-2 text-sm"
+              placeholder="Optional notes..."
+              value={setNotes}
+              onChange={(e) => setSetNotes(e.target.value)}
+            />
+          </div>
+
+          <div className="mt-4 flex gap-3">
+            <Button onClick={handleSaveSetExecution} className="flex-1">
+              Save
+            </Button>
+            <Button
+              variant="outline"
+              onClick={closeSetEditor}
+              className="flex-1"
+            >
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+
       {/* Footer Controls */}
       <div className="flex justify-center">
         <Button
@@ -226,17 +388,76 @@ export function ActiveExercise({ exercise, sessionId }: ActiveExerciseProps) {
                     {event.type}
                   </span>
                 </div>
-                <div className="font-mono text-muted-foreground">
-                  {event.finishedAt
-                    ? formatTime(
-                        getElapsed(
-                          event.startedAt,
-                          event.finishedAt,
-                          event.pausedAt,
-                          event.totalPausedTime,
-                        ),
-                      )
-                    : "In Progress..."}
+
+                <div className="flex items-center gap-3">
+                  <div className="font-mono text-muted-foreground text-right">
+                    <div>
+                      {event.finishedAt
+                        ? formatTime(
+                            getElapsed(
+                              event.startedAt,
+                              event.finishedAt,
+                              event.pausedAt,
+                              event.totalPausedTime,
+                            ),
+                          )
+                        : "In Progress..."}
+                    </div>
+
+                    {event.type === "set" && event.finishedAt && (
+                      <div className="text-xs text-muted-foreground/80 mt-1">
+                        {(() => {
+                          const reps = (event as any).reps;
+                          const weight =
+                            (event as any).weightKg ?? (event as any).weight_kg;
+                          const rir = (event as any).rir;
+                          const rpe = (event as any).rpe;
+
+                          const parts: string[] = [];
+                          if (
+                            reps !== undefined &&
+                            reps !== null &&
+                            reps !== ""
+                          ) {
+                            parts.push(`${reps} reps`);
+                          }
+                          if (
+                            weight !== undefined &&
+                            weight !== null &&
+                            String(weight).trim() !== ""
+                          ) {
+                            parts.push(`@ ${weight}kg`);
+                          }
+                          if (rir !== undefined && rir !== null && rir !== "") {
+                            parts.push(`RIR ${rir}`);
+                          }
+                          if (
+                            rpe !== undefined &&
+                            rpe !== null &&
+                            String(rpe).trim() !== ""
+                          ) {
+                            parts.push(`RPE ${rpe}`);
+                          }
+
+                          return parts.length > 0
+                            ? parts.join(" • ")
+                            : "No execution data yet";
+                        })()}
+                      </div>
+                    )}
+                  </div>
+
+                  {event.type === "set" && event.finishedAt && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => openSetEditor(event.id)}
+                      className="h-8 px-2 text-muted-foreground hover:text-foreground"
+                      title="Edit set"
+                    >
+                      Edit
+                    </Button>
+                  )}
                 </div>
               </div>
             ))}

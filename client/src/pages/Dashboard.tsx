@@ -10,8 +10,19 @@ export default function Dashboard() {
   const createSession = useCreateSession();
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
 
-  const activeSessions = sessions?.filter((s) => s.status !== "finished") || [];
-  const pastSessions = sessions?.filter((s) => s.status === "finished") || [];
+  // Sort helper: newest first by startedAt
+  const sortByNewest = (a: { startedAt: number }, b: { startedAt: number }) =>
+    (b.startedAt || 0) - (a.startedAt || 0);
+
+  const activeSessions = (
+    sessions?.filter((s) => s.status !== "finished") || []
+  )
+    .slice()
+    .sort(sortByNewest);
+
+  const pastSessions = (sessions?.filter((s) => s.status === "finished") || [])
+    .slice()
+    .sort(sortByNewest);
 
   const handleQuickStart = () => {
     createSession.mutate({ name: `Session ${(sessions?.length || 0) + 1}` });

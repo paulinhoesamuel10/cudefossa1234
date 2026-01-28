@@ -14,6 +14,7 @@ interface WorkoutState {
   finishSession: (id: string) => void;
   pauseSession: (id: string) => void;
   resumeSession: (id: string) => void;
+  deleteSession: (id: string) => void;
 
   // Exercise actions
   createExercise: (sessionId: string, name?: string) => Exercise;
@@ -153,6 +154,13 @@ export const useWorkoutStore = create<WorkoutState>((set, get) => ({
           exercises: updatedExercises,
         };
       }),
+    }));
+    get().saveToStorage();
+  },
+
+  deleteSession: (id) => {
+    set((state) => ({
+      sessions: state.sessions.filter((s) => s.id !== id),
     }));
     get().saveToStorage();
   },
