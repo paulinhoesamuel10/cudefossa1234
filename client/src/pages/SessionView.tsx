@@ -43,7 +43,8 @@ import {
 import {
   DndContext,
   closestCenter,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
@@ -104,11 +105,16 @@ function SortableExerciseRow(props: { id: string; children: React.ReactNode }) {
 
   return (
     <div ref={setNodeRef} style={style} className="relative">
-      {/* Drag handle */}
+      {/* Drag handle (IMPORTANT: prevents scroll on touch) */}
       <button
         type="button"
         className="absolute left-3 top-1/2 -translate-y-1/2 p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-white/5 active:scale-[0.98]"
         aria-label="Drag to reorder"
+        style={{ touchAction: "none" }}
+        onTouchStart={(e) => {
+          // Prevent the browser from treating it as a scroll gesture
+          e.preventDefault();
+        }}
         {...attributes}
         {...listeners}
       >
@@ -187,10 +193,20 @@ export default function SessionView() {
     session.totalPausedTime,
   ]);
 
-  // DnD sensors (works on iPhone)
+  // ✅ Sensors tuned for mobile:
+  // - Touch: press & hold (delay) before dragging (prevents accidental scroll)
+  // - Mouse: small distance
   const sensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: { distance: 6 },
+    useSensor(TouchSensor, {
+      activationConstraint: {
+        delay: 220,
+        tolerance: 8,
+      },
+    }),
+    useSensor(MouseSensor, {
+      activationConstraint: {
+        distance: 6,
+      },
     }),
   );
 
@@ -233,7 +249,6 @@ export default function SessionView() {
   };
 
   const openEditDrawer = () => {
-    // ensure we're on session screen
     if (showExercise) {
       setShowExercise(false);
       setActiveExerciseId(null);
@@ -242,13 +257,11 @@ export default function SessionView() {
   };
 
   const saveEdit = () => {
-    // 1) Session name
     const newName = draftSessionName.trim();
     if (newName && newName !== session.name) {
       updateSession.mutate({ id: session.id, name: newName });
     }
 
-    // 2) Total time MM:SS (finished only)
     if (isFinished) {
       const desiredElapsedMs = parseMMSS(draftDurationMMSS);
       if (desiredElapsedMs !== null) {
@@ -261,7 +274,6 @@ export default function SessionView() {
       }
     }
 
-    // 3) Exercise names
     for (const ex of session.exercises) {
       const draft = (draftExerciseNames[ex.id] ?? ex.name).trim();
       if (draft && draft !== ex.name) {
@@ -273,7 +285,6 @@ export default function SessionView() {
       }
     }
 
-    // 4) Exercise order
     if (
       draftExerciseOrder.length === session.exercises.length &&
       draftExerciseOrder.join("|") !==
@@ -288,7 +299,6 @@ export default function SessionView() {
     setEditOpen(false);
   };
 
-  // If showing an exercise
   if (exerciseToShow && !exerciseToShow.finishedAt) {
     return (
       <div className="min-h-screen bg-background">
@@ -516,7 +526,6 @@ export default function SessionView() {
             </DrawerDescription>
           </DrawerHeader>
 
-          {/* Scrollable content */}
           <div className="px-4 pb-2 max-h-[65vh] overflow-auto space-y-6">
             {/* Session name */}
             <div className="space-y-2">
@@ -572,12 +581,13 @@ export default function SessionView() {
                   Exercises
                 </div>
                 <div className="text-xs text-muted-foreground">
-                  Drag the handle to reorder. You can also rename.
+                  Hold the handle for a moment, then drag to reorder.
                 </div>
 
                 <DndContext
                   sensors={sensors}
                   collisionDetection={closestCenter}
+                  autoScroll={false}
                   onDragEnd={({ active, over }) => {
                     if (!over) return;
                     if (active.id === over.id) return;
@@ -650,7 +660,6 @@ export default function SessionView() {
             )}
           </div>
 
-          {/* Sticky footer inside drawer */}
           <DrawerFooter className="border-t border-white/10">
             <div className="grid grid-cols-2 gap-3">
               <Button
