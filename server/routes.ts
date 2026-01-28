@@ -69,7 +69,8 @@ export async function registerRoutes(
   });
 
   app.get(api.sessions.get.path, async (req, res) => {
-    const id = parseInt(req.params.id);
+    const idParam = req.params.id;
+    const id = parseInt(Array.isArray(idParam) ? idParam[0] : idParam);
     if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
     
     const session = await storage.getSession(id);
@@ -94,7 +95,8 @@ export async function registerRoutes(
 
   app.patch(api.sessions.update.path, async (req, res) => {
     try {
-      const id = parseInt(req.params.id);
+      const idParam = req.params.id;
+      const id = parseInt(Array.isArray(idParam) ? idParam[0] : idParam);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
 
       const input = api.sessions.update.input.parse(req.body);
@@ -114,7 +116,8 @@ export async function registerRoutes(
   // Exercises
   app.post(api.exercises.create.path, async (req, res) => {
     try {
-      const sessionId = parseInt(req.params.sessionId);
+      const sessionIdParam = req.params.sessionId;
+      const sessionId = parseInt(Array.isArray(sessionIdParam) ? sessionIdParam[0] : sessionIdParam);
       if (isNaN(sessionId)) return res.status(400).json({ message: "Invalid Session ID" });
 
       const input = api.exercises.create.input.parse(req.body);
@@ -131,7 +134,8 @@ export async function registerRoutes(
 
   app.patch(api.exercises.update.path, async (req, res) => {
     try {
-      const id = parseInt(req.params.id);
+      const idParam = req.params.id;
+      const id = parseInt(Array.isArray(idParam) ? idParam[0] : idParam);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
 
       const input = api.exercises.update.input.parse(req.body);
@@ -151,7 +155,8 @@ export async function registerRoutes(
   // Events
   app.post(api.events.create.path, async (req, res) => {
     try {
-      const exerciseId = parseInt(req.params.exerciseId);
+      const exerciseIdParam = req.params.exerciseId;
+      const exerciseId = parseInt(Array.isArray(exerciseIdParam) ? exerciseIdParam[0] : exerciseIdParam);
       if (isNaN(exerciseId)) return res.status(400).json({ message: "Invalid Exercise ID" });
 
       const input = api.events.create.input.parse(req.body);
@@ -168,7 +173,8 @@ export async function registerRoutes(
 
   app.patch(api.events.update.path, async (req, res) => {
     try {
-      const id = parseInt(req.params.id);
+      const idParam = req.params.id;
+      const id = parseInt(Array.isArray(idParam) ? idParam[0] : idParam);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
 
       const input = api.events.update.input.parse(req.body);
