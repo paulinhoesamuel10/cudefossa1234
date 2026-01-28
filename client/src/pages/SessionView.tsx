@@ -2,6 +2,7 @@ import {
   useSession,
   useSessionControls,
   useUpdateSession,
+  useReorderExercises,
 } from "@/hooks/use-sessions-local";
 import {
   useCreateExercise,
@@ -22,10 +23,63 @@ import {
   Pencil,
   Save,
   X,
+  GripVertical,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useEffect, useMemo, useState } from "react";
 import { formatTime, getElapsed } from "@/lib/time";
+
+// dnd-kit
+import {
+  DndContext,
+  closestCenter,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  useSortable,
+  verticalListSortingStrategy,
+  arrayMove,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+
+function SortableExerciseRow(props: { id: string; children: React.ReactNode }) {
+  const { id, children } = props;
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id });
+
+  const style: React.CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.85 : 1,
+  };
+
+  return (
+    <div ref={setNodeRef} style={style} className="relative">
+      {/* Drag handle */}
+      <button
+        type="button"
+        className="absolute left-3 top-1/2 -translate-y-1/2 p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-white/5 active:scale-[0.98]"
+        aria-label="Drag to reorder"
+        {...attributes}
+        {...listeners}
+      >
+        <GripVertical className="w-5 h-5" />
+      </button>
+
+      {/* Row content (with left padding to fit handle) */}
+      <div className="pl-12">{children}</div>
+    </div>
+  );
+}
 
 export default function SessionView() {
   const params = useParams();
@@ -35,6 +89,7 @@ export default function SessionView() {
   const { data: session } = useSession(sessionId);
   const { pause, resume, finish } = useSessionControls(sessionId);
   const updateSession = useUpdateSession();
+  const reorderExercises = useReorderExercises();
 
   const createExercise = useCreateExercise();
   const updateExercise = useUpdateExercise();
@@ -46,10 +101,13 @@ export default function SessionView() {
   // --- Edit mode (Session) ---
   const [isEditing, setIsEditing] = useState(false);
   const [draftSessionName, setDraftSessionName] = useState("");
-  const [draftDurationMinutes, setDraftDurationMinutes] = useState(""); // manual total time (minutes)
+  const [draftDurationMinutes, setDraftDurationMinutes] = useState("");
   const [draftExerciseNames, setDraftExerciseNames] = useState<
     Record<string, string>
   >({});
+
+  // NEW: draft order for exercises (list of ids)
+  const [draftExerciseOrder, setDraftExerciseOrder] = useState<string[]>([]);
 
   if (!session) {
     return (
@@ -91,23 +149,32 @@ export default function SessionView() {
     session.totalPausedTime,
   ]);
 
+  // DnD sensors (works on iPhone)
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: { distance: 6 }, // prevents accidental drags while scrolling
+    }),
+  );
+
   // When entering edit mode, prefill drafts
   useEffect(() => {
     if (!isEditing) return;
 
     setDraftSessionName(session.name);
 
-    // If session is finished, prefill duration minutes from current elapsed
     if (isFinished) {
       const minutes = Math.round(sessionElapsed / 60000);
       setDraftDurationMinutes(String(minutes));
     } else {
-      setDraftDurationMinutes(""); // only allow manual time for finished sessions
+      setDraftDurationMinutes("");
     }
 
     const map: Record<string, string> = {};
     for (const ex of session.exercises) map[ex.id] = ex.name;
     setDraftExerciseNames(map);
+
+    // Prefill order from current session exercises
+    setDraftExerciseOrder(session.exercises.map((ex) => ex.id));
   }, [isEditing, session.name, session.exercises, isFinished, sessionElapsed]);
 
   const handleStartExercise = () => {
@@ -133,7 +200,6 @@ export default function SessionView() {
   };
 
   const handleToggleEdit = () => {
-    // Only edit on the Session screen
     if (showExercise) {
       setShowExercise(false);
       setActiveExerciseId(null);
@@ -156,8 +222,6 @@ export default function SessionView() {
     }
 
     // 2) Session total time (ONLY for finished sessions)
-    // We want displayed elapsed = X minutes. Elapsed formula = (finishedAt - startedAt) - totalPausedTime.
-    // So => finishedAt = startedAt + totalPausedTime + desiredElapsed
     if (isFinished && draftDurationMinutes.trim() !== "") {
       const mins = Number.parseInt(draftDurationMinutes.trim(), 10);
       if (!Number.isNaN(mins) && mins >= 0) {
@@ -186,6 +250,18 @@ export default function SessionView() {
       }
     }
 
+    // 4) Exercise order
+    if (
+      draftExerciseOrder.length === session.exercises.length &&
+      draftExerciseOrder.join("|") !==
+        session.exercises.map((e) => e.id).join("|")
+    ) {
+      reorderExercises.mutate({
+        sessionId: session.id,
+        orderedExerciseIds: draftExerciseOrder,
+      });
+    }
+
     setIsEditing(false);
   };
 
@@ -212,6 +288,13 @@ export default function SessionView() {
     );
   }
 
+  // Build ordered exercise list for rendering while editing
+  const exercisesForRender = !isEditing
+    ? session.exercises
+    : draftExerciseOrder
+        .map((id) => session.exercises.find((ex) => ex.id === id))
+        .filter(Boolean);
+
   return (
     <div className="min-h-screen bg-background">
       <div className="container max-w-4xl mx-auto px-4 py-8">
@@ -223,7 +306,6 @@ export default function SessionView() {
               Back to Dashboard
             </Button>
 
-            {/* Edit button */}
             <Button
               variant="outline"
               onClick={handleToggleEdit}
@@ -291,7 +373,6 @@ export default function SessionView() {
                   {formatTime(sessionElapsed)}
                 </div>
 
-                {/* Only editable for finished sessions */}
                 <div className="text-sm text-muted-foreground">
                   {isFinished
                     ? "Edit the total duration (minutes)."
@@ -412,6 +493,84 @@ export default function SessionView() {
                 No exercises yet. Start your first exercise!
               </p>
             </div>
+          ) : isEditing ? (
+            <div className="space-y-3">
+              <div className="text-xs text-muted-foreground">
+                Drag the handle to reorder exercises.
+              </div>
+
+              <DndContext
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                onDragEnd={({ active, over }) => {
+                  if (!over) return;
+                  if (active.id === over.id) return;
+
+                  const oldIndex = draftExerciseOrder.indexOf(
+                    String(active.id),
+                  );
+                  const newIndex = draftExerciseOrder.indexOf(String(over.id));
+                  if (oldIndex === -1 || newIndex === -1) return;
+
+                  setDraftExerciseOrder((items) =>
+                    arrayMove(items, oldIndex, newIndex),
+                  );
+                }}
+              >
+                <SortableContext
+                  items={draftExerciseOrder}
+                  strategy={verticalListSortingStrategy}
+                >
+                  {exercisesForRender.map((exercise: any) => {
+                    const exerciseElapsed = getElapsed(
+                      exercise.startedAt,
+                      exercise.finishedAt,
+                      exercise.pausedAt,
+                      exercise.totalPausedTime,
+                    );
+                    const setsCount = exercise.events.filter(
+                      (e: any) => e.type === "set",
+                    ).length;
+
+                    return (
+                      <SortableExerciseRow key={exercise.id} id={exercise.id}>
+                        <div className="w-full glass-card rounded-2xl p-6 transition-all">
+                          <div className="flex items-center justify-between">
+                            <div className="flex-1">
+                              <div className="flex items-center gap-3 mb-2">
+                                <input
+                                  className="w-full rounded-xl bg-background/60 border border-white/10 px-3 py-2 text-base"
+                                  value={
+                                    draftExerciseNames[exercise.id] ??
+                                    exercise.name
+                                  }
+                                  onChange={(e) =>
+                                    setDraftExerciseNames((prev) => ({
+                                      ...prev,
+                                      [exercise.id]: e.target.value,
+                                    }))
+                                  }
+                                />
+                                {exercise.finishedAt && (
+                                  <CheckCircle2 className="w-5 h-5 text-green-500" />
+                                )}
+                              </div>
+
+                              <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                                <span>{setsCount} sets</span>
+                                <span className="font-mono">
+                                  {formatTime(exerciseElapsed)}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </SortableExerciseRow>
+                    );
+                  })}
+                </SortableContext>
+              </DndContext>
+            </div>
           ) : (
             <div className="space-y-3">
               {session.exercises.map((exercise) => {
@@ -431,12 +590,10 @@ export default function SessionView() {
                     key={exercise.id}
                     className={cn(
                       "w-full glass-card rounded-2xl p-6 transition-all",
-                      !isEditing &&
-                        isActive &&
-                        "hover:border-primary/50 cursor-pointer",
+                      isActive && "hover:border-primary/50 cursor-pointer",
                     )}
                     onClick={() => {
-                      if (!isEditing && isActive) {
+                      if (isActive) {
                         setActiveExerciseId(exercise.id);
                         setShowExercise(true);
                       }
@@ -447,26 +604,9 @@ export default function SessionView() {
                     <div className="flex items-center justify-between">
                       <div className="flex-1">
                         <div className="flex items-center gap-3 mb-2">
-                          {!isEditing ? (
-                            <h3 className="text-lg font-bold">
-                              {exercise.name}
-                            </h3>
-                          ) : (
-                            <input
-                              className="w-full rounded-xl bg-background/60 border border-white/10 px-3 py-2 text-base"
-                              value={
-                                draftExerciseNames[exercise.id] ?? exercise.name
-                              }
-                              onChange={(e) =>
-                                setDraftExerciseNames((prev) => ({
-                                  ...prev,
-                                  [exercise.id]: e.target.value,
-                                }))
-                              }
-                            />
-                          )}
+                          <h3 className="text-lg font-bold">{exercise.name}</h3>
 
-                          {!isEditing && isActive && (
+                          {isActive && (
                             <span className="px-2 py-0.5 rounded-full bg-primary/20 text-primary text-xs font-bold uppercase">
                               Active
                             </span>

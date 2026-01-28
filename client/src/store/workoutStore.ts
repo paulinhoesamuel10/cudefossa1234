@@ -16,6 +16,9 @@ interface WorkoutState {
   resumeSession: (id: string) => void;
   deleteSession: (id: string) => void;
 
+  // ✅ NEW: reorder exercises
+  reorderExercises: (sessionId: string, orderedExerciseIds: string[]) => void;
+
   // Exercise actions
   createExercise: (sessionId: string, name?: string) => Exercise;
   updateExercise: (
@@ -161,6 +164,30 @@ export const useWorkoutStore = create<WorkoutState>((set, get) => ({
   deleteSession: (id) => {
     set((state) => ({
       sessions: state.sessions.filter((s) => s.id !== id),
+    }));
+    get().saveToStorage();
+  },
+
+  // ✅ NEW: reorder exercises inside a session
+  reorderExercises: (sessionId, orderedExerciseIds) => {
+    set((state) => ({
+      sessions: state.sessions.map((s) => {
+        if (s.id !== sessionId) return s;
+
+        const byId = new Map(s.exercises.map((ex) => [ex.id, ex] as const));
+        const reordered = orderedExerciseIds
+          .map((id) => byId.get(id))
+          .filter(Boolean) as Exercise[];
+
+        // Safety: if some exercises were not included, append them
+        if (reordered.length !== s.exercises.length) {
+          const inOrder = new Set(reordered.map((ex) => ex.id));
+          const missing = s.exercises.filter((ex) => !inOrder.has(ex.id));
+          reordered.push(...missing);
+        }
+
+        return { ...s, exercises: reordered };
+      }),
     }));
     get().saveToStorage();
   },

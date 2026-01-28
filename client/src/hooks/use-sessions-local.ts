@@ -45,7 +45,7 @@ export function useCreateSession() {
   };
 }
 
-// ✅ Hook para atualizar sessão (agora aceita name, finishedAt, totalPausedTime, etc.)
+// Hook para atualizar sessão (aceita campos livres)
 export function useUpdateSession() {
   const updateSession = useWorkoutStore((state) => state.updateSession);
   const finishSession = useWorkoutStore((state) => state.finishSession);
@@ -53,25 +53,19 @@ export function useUpdateSession() {
   return {
     mutate: (data: { id: string | number; [key: string]: any }) => {
       const id = String(data.id);
-
-      // Se explicitamente pedirem status finished, usa finishSession
       if (data.status === "finished") {
         finishSession(id);
         return;
       }
-
-      // Caso contrário, atualiza campos livres
       const { id: _, ...updates } = data;
       updateSession(id, updates as any);
     },
     mutateAsync: async (data: { id: string | number; [key: string]: any }) => {
       const id = String(data.id);
-
       if (data.status === "finished") {
         finishSession(id);
         return data;
       }
-
       const { id: _, ...updates } = data;
       updateSession(id, updates as any);
       return data;
@@ -108,6 +102,28 @@ export function useSessionControls(sessionId: string | number) {
     pause: () => pauseSession(id),
     resume: () => resumeSession(id),
     finish: () => finishSession(id),
+    isPending: false,
+  };
+}
+
+// ✅ NEW: reorder exercises
+export function useReorderExercises() {
+  const reorderExercises = useWorkoutStore((state) => state.reorderExercises);
+
+  return {
+    mutate: (data: {
+      sessionId: string | number;
+      orderedExerciseIds: string[];
+    }) => {
+      reorderExercises(String(data.sessionId), data.orderedExerciseIds);
+    },
+    mutateAsync: async (data: {
+      sessionId: string | number;
+      orderedExerciseIds: string[];
+    }) => {
+      reorderExercises(String(data.sessionId), data.orderedExerciseIds);
+      return data;
+    },
     isPending: false,
   };
 }
