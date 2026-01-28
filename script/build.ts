@@ -55,7 +55,13 @@ async function buildAll() {
     define: {
       "process.env.NODE_ENV": '"production"',
     },
-    minify: true,
+
+    // === Debug-friendly build for deployment diagnostics ===
+    // Helps show real stack traces instead of minified junk
+    target: "node20",
+    sourcemap: true,
+    minify: false,
+
     external: externals,
     logLevel: "info",
   });

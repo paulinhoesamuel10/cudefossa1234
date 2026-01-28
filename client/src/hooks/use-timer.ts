@@ -1,46 +1,37 @@
-import { useState, useEffect } from "react";
-import { getElapsed, UPDATE_INTERVAL } from "@/lib/time";
+import { useEffect, useState } from "react";
+import { getElapsed } from "@/lib/time";
 
-interface TimerState {
+interface UseTimerProps {
   startedAt: number;
   finishedAt: number | null;
   pausedAt: number | null;
   totalPausedTime: number;
 }
 
-export function useTimer(state: TimerState) {
-  const [elapsed, setElapsed] = useState(0);
+export function useTimer({
+  startedAt,
+  finishedAt,
+  pausedAt,
+  totalPausedTime,
+}: UseTimerProps): number {
+  const [elapsed, setElapsed] = useState(() =>
+    getElapsed(startedAt, finishedAt, pausedAt, totalPausedTime),
+  );
 
   useEffect(() => {
-    // Initial calculation
-    setElapsed(getElapsed(
-      state.startedAt,
-      state.finishedAt,
-      state.pausedAt,
-      state.totalPausedTime
-    ));
+    // If finished or paused, just calculate once and return
+    if (finishedAt || pausedAt) {
+      setElapsed(getElapsed(startedAt, finishedAt, pausedAt, totalPausedTime));
+      return;
+    }
 
-    // If finished, no need to tick
-    if (state.finishedAt) return;
-
-    // If paused, just update once to catch up but don't tick continuously 
-    // (though 'getElapsed' handles current pause calculation dynamically)
-    // Actually, if paused, the 'elapsed' value stays constant visually,
-    // but the 'currentPause' grows. 
-    // Visually we want to show the FROZEN elapsed time.
-    if (state.pausedAt) return;
-
+    // Otherwise, update every 100ms for smooth display
     const interval = setInterval(() => {
-      setElapsed(getElapsed(
-        state.startedAt,
-        state.finishedAt,
-        state.pausedAt,
-        state.totalPausedTime
-      ));
-    }, UPDATE_INTERVAL);
+      setElapsed(getElapsed(startedAt, finishedAt, pausedAt, totalPausedTime));
+    }, 100);
 
     return () => clearInterval(interval);
-  }, [state.startedAt, state.finishedAt, state.pausedAt, state.totalPausedTime]);
+  }, [startedAt, finishedAt, pausedAt, totalPausedTime]);
 
   return elapsed;
 }

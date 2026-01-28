@@ -1,35 +1,56 @@
 /**
- * Calculates elapsed time in milliseconds taking into account pauses.
+ * Calculate elapsed time considering pauses
  */
 export function getElapsed(
-  startedAt: number, 
-  finishedAt: number | null, 
-  pausedAt: number | null, 
-  totalPausedTime: number
+  startedAt: number,
+  finishedAt: number | null,
+  pausedAt: number | null,
+  totalPausedTime: number,
 ): number {
-  const now = finishedAt ?? Date.now();
-  const gross = now - startedAt;
-  const currentPause = pausedAt ? (now - pausedAt) : 0;
-  return Math.max(0, gross - totalPausedTime - currentPause);
+  const endTime = finishedAt || Date.now();
+  const rawElapsed = endTime - startedAt;
+
+  // If currently paused, add the current pause duration
+  const currentPauseDuration =
+    pausedAt && !finishedAt ? Date.now() - pausedAt : 0;
+
+  return Math.max(0, rawElapsed - totalPausedTime - currentPauseDuration);
 }
 
 /**
- * Formats milliseconds into HH:MM:SS or MM:SS
+ * Format milliseconds to MM:SS or HH:MM:SS
  */
 export function formatTime(ms: number): string {
   const totalSeconds = Math.floor(ms / 1000);
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
-  
+
   if (hours > 0) {
-    return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+    return `${hours}:${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`;
   }
-  return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+
+  return `${minutes}:${seconds.toString().padStart(2, "0")}`;
 }
 
 /**
- * Hook logic replacement: Since hooks can't be in utils, 
- * use this logic inside components with useInterval
+ * Format date for display
  */
-export const UPDATE_INTERVAL = 1000 / 30; // 30fps update for smooth feel
+export function formatDate(timestamp: number): string {
+  return new Date(timestamp).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+/**
+ * Format time of day
+ */
+export function formatTimeOfDay(timestamp: number): string {
+  return new Date(timestamp).toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+}

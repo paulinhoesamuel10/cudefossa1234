@@ -1,0 +1,97 @@
+import { useWorkoutStore } from "../store/workoutStore";
+import { useEffect } from "react";
+
+// Hook para listar todas as sessões
+export function useSessions() {
+  const sessions = useWorkoutStore((state) => state.sessions);
+  const loadFromStorage = useWorkoutStore((state) => state.loadFromStorage);
+
+  useEffect(() => {
+    loadFromStorage();
+  }, [loadFromStorage]);
+
+  return {
+    data: sessions,
+    isLoading: false,
+    error: null,
+  };
+}
+
+// Hook para pegar uma sessão específica
+export function useSession(id: string | number) {
+  const getSession = useWorkoutStore((state) => state.getSession);
+  const sessions = useWorkoutStore((state) => state.sessions);
+
+  const session = getSession(String(id));
+
+  return {
+    data: session,
+    isLoading: false,
+    error: null,
+  };
+}
+
+// Hook para criar sessão
+export function useCreateSession() {
+  const createSession = useWorkoutStore((state) => state.createSession);
+
+  return {
+    mutate: (data: { name?: string }) => {
+      createSession(data.name);
+    },
+    mutateAsync: async (data: { name?: string }) => {
+      return createSession(data.name);
+    },
+    isPending: false,
+  };
+}
+
+// Hook para atualizar sessão
+export function useUpdateSession() {
+  const updateSession = useWorkoutStore((state) => state.updateSession);
+  const finishSession = useWorkoutStore((state) => state.finishSession);
+
+  return {
+    mutate: (data: {
+      id: string | number;
+      status?: string;
+      finishedAt?: number;
+      pausedAt?: number;
+    }) => {
+      const id = String(data.id);
+      if (data.status === "finished") {
+        finishSession(id);
+      } else {
+        const { id: _, ...updates } = data;
+        updateSession(id, updates as any);
+      }
+    },
+    mutateAsync: async (data: any) => {
+      const id = String(data.id);
+      if (data.status === "finished") {
+        finishSession(id);
+      } else {
+        const { id: _, ...updates } = data;
+        updateSession(id, updates as any);
+      }
+      return data;
+    },
+    isPending: false,
+  };
+}
+
+// Hook para controles de sessão (pause/resume/finish)
+export function useSessionControls(sessionId: string | number) {
+  const pauseSession = useWorkoutStore((state) => state.pauseSession);
+  const resumeSession = useWorkoutStore((state) => state.resumeSession);
+  const finishSession = useWorkoutStore((state) => state.finishSession);
+
+  const id = String(sessionId);
+
+  return {
+    pause: () => pauseSession(id),
+    resume: () => resumeSession(id),
+    finish: () => finishSession(id),
+    isPending: false,
+  };
+}

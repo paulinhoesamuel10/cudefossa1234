@@ -14,7 +14,7 @@
 
   --card: 222 47% 11%;
   --card-foreground: 210 40% 98%;
-  
+
   --popover: 222 47% 11%;
   --popover-foreground: 210 40% 98%;
 
@@ -60,7 +60,7 @@
     @apply font-mono tabular-nums tracking-tighter;
     font-feature-settings: "tnum" on, "lnum" on;
   }
-  
+
   .btn-primary {
     @apply bg-primary text-primary-foreground hover:bg-primary/90 shadow-lg shadow-primary/25 transition-all active:scale-95;
   }
