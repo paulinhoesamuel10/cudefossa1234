@@ -8,6 +8,7 @@ import {
   useCreateExercise,
   useUpdateExercise,
   useUpdateEvent,
+  useDeleteEvent,
 } from "@/hooks/use-exercises-local";
 import { useParams, useLocation } from "wouter";
 import { ActiveExercise } from "@/components/ActiveExercise";
@@ -25,6 +26,7 @@ import {
   Save,
   X,
   GripVertical,
+  Trash2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useEffect, useMemo, useState } from "react";
@@ -113,12 +115,13 @@ export default function SessionView() {
   const createExercise = useCreateExercise();
   const updateExercise = useUpdateExercise();
   const updateEvent = useUpdateEvent();
+  const deleteEvent = useDeleteEvent();
 
   // Screen mode: show active exercise vs show session
   const [showExercise, setShowExercise] = useState(false);
   const [activeExerciseId, setActiveExerciseId] = useState<string | null>(null);
 
-  // NEW: finished exercise details view
+  // finished exercise details view
   const [exerciseDetailsId, setExerciseDetailsId] = useState<string | null>(
     null,
   );
@@ -176,7 +179,9 @@ export default function SessionView() {
 
   // Sensors tuned for mobile drag
   const sensors = useSensors(
-    useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }),
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 220, tolerance: 8 },
+    }),
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
   );
 
@@ -278,7 +283,8 @@ export default function SessionView() {
     // order
     if (
       draftExerciseOrder.length === session.exercises.length &&
-      draftExerciseOrder.join("|") !== session.exercises.map((e) => e.id).join("|")
+      draftExerciseOrder.join("|") !==
+        session.exercises.map((e) => e.id).join("|")
     ) {
       reorderExercises.mutate({
         sessionId: session.id,
@@ -323,10 +329,23 @@ export default function SessionView() {
     setIsSetEditOpen(true);
   };
 
+  const handleDeleteSet = (eventId: string) => {
+    if (!detailsExercise) return;
+    const ok = confirm("Delete this set? This cannot be undone.");
+    if (!ok) return;
+
+    deleteEvent.mutate({
+      id: eventId,
+      exerciseId: detailsExercise.id,
+      sessionId: session.id,
+    });
+  };
+
   const saveSetEdits = () => {
     if (!detailsExercise || !editingSetId) return;
 
-    const reps = setReps.trim() === "" ? undefined : Number.parseInt(setReps, 10);
+    const reps =
+      setReps.trim() === "" ? undefined : Number.parseInt(setReps, 10);
     const rir = setRir.trim() === "" ? undefined : Number.parseInt(setRir, 10);
 
     const weightKg = setWeight.trim() === "" ? undefined : setWeight.trim();
@@ -369,33 +388,38 @@ export default function SessionView() {
       <div className="min-h-screen bg-background">
         <div className="container max-w-4xl mx-auto px-4 py-8">
           <div className="flex items-center justify-between mb-6">
-            <Button
-              variant="ghost"
-              onClick={() => setExerciseDetailsId(null)}
-            >
+            <Button variant="ghost" onClick={() => setExerciseDetailsId(null)}>
               <ArrowLeft className="w-4 h-4 mr-2" />
               Back to Session
             </Button>
-
-            <Button
-              variant="outline"
-              onClick={() => setExerciseEditOpen(true)}
-              className="border-white/10"
-            >
-              <Pencil className="w-4 h-4 mr-2" />
-              Edit
-            </Button>
           </div>
 
+          {/* Title row with inline Edit (as requested) */}
           <div className="mb-6">
-            <h1 className="text-3xl md:text-4xl font-bold">
-              {detailsExercise.name}
-            </h1>
-            <div className="text-sm text-muted-foreground mt-2">
-              Total time:{" "}
-              <span className="font-mono text-foreground">
-                {formatTime(exerciseElapsed)}
-              </span>
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-3">
+                  <h1 className="text-3xl md:text-4xl font-bold truncate">
+                    {detailsExercise.name}
+                  </h1>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setExerciseEditOpen(true)}
+                    className="border-white/10"
+                  >
+                    <Pencil className="w-4 h-4 mr-2" />
+                    Edit
+                  </Button>
+                </div>
+
+                <div className="text-sm text-muted-foreground mt-2">
+                  Total time:{" "}
+                  <span className="font-mono text-foreground">
+                    {formatTime(exerciseElapsed)}
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -439,7 +463,9 @@ export default function SessionView() {
                             Set {idx + 1}
                           </div>
                           <div className="text-xs text-muted-foreground font-mono">
-                            {ev.finishedAt ? formatTime(evElapsed) : "In progress"}
+                            {ev.finishedAt
+                              ? formatTime(evElapsed)
+                              : "In progress"}
                           </div>
                         </div>
 
@@ -451,7 +477,9 @@ export default function SessionView() {
                             reps
                             {"  "}•{"  "}
                             <span className="text-foreground font-medium">
-                              {weight && String(weight).trim() !== "" ? `${weight}kg` : "—"}
+                              {weight && String(weight).trim() !== ""
+                                ? `${weight}kg`
+                                : "—"}
                             </span>
                             {"  "}•{"  "}
                             RIR{" "}
@@ -476,14 +504,28 @@ export default function SessionView() {
                         </div>
                       </div>
 
-                      <Button
-                        variant="outline"
-                        onClick={() => openSetEditor(ev.id)}
-                        className="border-white/10"
-                      >
-                        <Pencil className="w-4 h-4 mr-2" />
-                        Edit
-                      </Button>
+                      {/* Right-side actions: Edit + Delete */}
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => openSetEditor(ev.id)}
+                          className="border-white/10"
+                        >
+                          <Pencil className="w-4 h-4 mr-2" />
+                          Edit
+                        </Button>
+
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          onClick={() => handleDeleteSet(ev.id)}
+                          className="border-white/10 text-red-400 hover:text-red-300 hover:bg-red-500/10"
+                          title="Delete set"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 );
@@ -618,7 +660,7 @@ export default function SessionView() {
               <div className="grid grid-cols-2 gap-3">
                 <Button
                   variant="outline"
-                  onClick={() => setSetEditOpen(false)}
+                  onClick={() => setIsSetEditOpen(false)}
                   className="h-12 rounded-2xl"
                 >
                   <X className="w-4 h-4 mr-2" />
@@ -905,13 +947,17 @@ export default function SessionView() {
                 <div className="mt-4">
                   <div className="flex items-center justify-center gap-2">
                     <div className="flex-1">
-                      <label className="text-xs text-muted-foreground">MM</label>
+                      <label className="text-xs text-muted-foreground">
+                        MM
+                      </label>
                       <input
                         className="w-full rounded-xl bg-background/60 border border-white/10 px-4 py-3 text-base font-mono text-center"
                         inputMode="numeric"
                         placeholder="00"
                         value={draftMinutes}
-                        onChange={(e) => setDraftMinutes(onlyDigits(e.target.value))}
+                        onChange={(e) =>
+                          setDraftMinutes(onlyDigits(e.target.value))
+                        }
                       />
                     </div>
 
@@ -920,7 +966,9 @@ export default function SessionView() {
                     </div>
 
                     <div className="flex-1">
-                      <label className="text-xs text-muted-foreground">SS</label>
+                      <label className="text-xs text-muted-foreground">
+                        SS
+                      </label>
                       <input
                         className="w-full rounded-xl bg-background/60 border border-white/10 px-4 py-3 text-base font-mono text-center"
                         inputMode="numeric"
@@ -968,8 +1016,12 @@ export default function SessionView() {
                     if (!over) return;
                     if (active.id === over.id) return;
 
-                    const oldIndex = draftExerciseOrder.indexOf(String(active.id));
-                    const newIndex = draftExerciseOrder.indexOf(String(over.id));
+                    const oldIndex = draftExerciseOrder.indexOf(
+                      String(active.id),
+                    );
+                    const newIndex = draftExerciseOrder.indexOf(
+                      String(over.id),
+                    );
                     if (oldIndex === -1 || newIndex === -1) return;
 
                     setDraftExerciseOrder((items) =>
@@ -994,13 +1046,17 @@ export default function SessionView() {
                         ).length;
 
                         return (
-                          <SortableExerciseRow key={exercise.id} id={exercise.id}>
+                          <SortableExerciseRow
+                            key={exercise.id}
+                            id={exercise.id}
+                          >
                             <div className="w-full glass-card rounded-2xl p-5 border border-white/10">
                               <div className="space-y-2">
                                 <input
                                   className="w-full rounded-xl bg-background/60 border border-white/10 px-3 py-2 text-base"
                                   value={
-                                    draftExerciseNames[exercise.id] ?? exercise.name
+                                    draftExerciseNames[exercise.id] ??
+                                    exercise.name
                                   }
                                   onChange={(e) =>
                                     setDraftExerciseNames((prev) => ({
@@ -1038,7 +1094,10 @@ export default function SessionView() {
                 <X className="w-4 h-4 mr-2" />
                 Cancel
               </Button>
-              <Button onClick={saveEdit} className="h-12 rounded-2xl btn-primary">
+              <Button
+                onClick={saveEdit}
+                className="h-12 rounded-2xl btn-primary"
+              >
                 <Save className="w-4 h-4 mr-2" />
                 Save
               </Button>
