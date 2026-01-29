@@ -16,7 +16,6 @@ interface WorkoutState {
   resumeSession: (id: string) => void;
   deleteSession: (id: string) => void;
 
-  // ✅ NEW: reorder exercises
   reorderExercises: (sessionId: string, orderedExerciseIds: string[]) => void;
 
   // Exercise actions
@@ -40,6 +39,9 @@ interface WorkoutState {
     sessionId: string,
     updates: Partial<Omit<Event, "id">>,
   ) => void;
+
+  // ✅ NEW: delete a specific event (set/rest)
+  deleteEvent: (id: string, exerciseId: string, sessionId: string) => void;
 
   // Queries
   getSession: (id: string) => Session | null;
@@ -168,7 +170,6 @@ export const useWorkoutStore = create<WorkoutState>((set, get) => ({
     get().saveToStorage();
   },
 
-  // ✅ NEW: reorder exercises inside a session
   reorderExercises: (sessionId, orderedExerciseIds) => {
     set((state) => ({
       sessions: state.sessions.map((s) => {
@@ -179,7 +180,6 @@ export const useWorkoutStore = create<WorkoutState>((set, get) => ({
           .map((id) => byId.get(id))
           .filter(Boolean) as Exercise[];
 
-        // Safety: if some exercises were not included, append them
         if (reordered.length !== s.exercises.length) {
           const inOrder = new Set(reordered.map((ex) => ex.id));
           const missing = s.exercises.filter((ex) => !inOrder.has(ex.id));
@@ -295,6 +295,25 @@ export const useWorkoutStore = create<WorkoutState>((set, get) => ({
                         ev.id === id ? { ...ev, ...updates } : ev,
                       ),
                     }
+                  : ex,
+              ),
+            }
+          : s,
+      ),
+    }));
+    get().saveToStorage();
+  },
+
+  // ✅ NEW: delete an event from an exercise
+  deleteEvent: (id, exerciseId, sessionId) => {
+    set((state) => ({
+      sessions: state.sessions.map((s) =>
+        s.id === sessionId
+          ? {
+              ...s,
+              exercises: s.exercises.map((ex) =>
+                ex.id === exerciseId
+                  ? { ...ex, events: ex.events.filter((ev) => ev.id !== id) }
                   : ex,
               ),
             }

@@ -131,3 +131,35 @@ export function useUpdateEvent() {
     isPending: false,
   };
 }
+
+// ✅ NEW: Hook para deletar evento (set/rest)
+export function useDeleteEvent() {
+  const deleteEvent = useWorkoutStore((state) => state.deleteEvent);
+
+  return {
+    mutate: (data: {
+      id: string | number;
+      exerciseId: string | number;
+      sessionId: string | number;
+    }) => {
+      deleteEvent(
+        String(data.id),
+        String(data.exerciseId),
+        String(data.sessionId),
+      );
+    },
+    mutateAsync: async (data: {
+      id: string | number;
+      exerciseId: string | number;
+      sessionId: string | number;
+    }) => {
+      deleteEvent(
+        String(data.id),
+        String(data.exerciseId),
+        String(data.sessionId),
+      );
+      return data;
+    },
+    isPending: false,
+  };
+}
