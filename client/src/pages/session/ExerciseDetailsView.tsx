@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/drawer";
 import { formatTime, getElapsed } from "@/lib/time";
 import { Pencil, Save, X, Trash2, ArrowLeft } from "lucide-react";
+import { useI18n } from "@/i18n/LanguageContext";
 
 function onlyDigits(s: string) {
   return s.replace(/\D/g, "");
@@ -43,6 +44,8 @@ export function ExerciseDetailsView({
   updateEvent,
   deleteEvent,
 }: Props) {
+  const { t } = useI18n();
+
   const exerciseElapsed = getElapsed(
     exercise.startedAt,
     exercise.finishedAt,
@@ -84,7 +87,7 @@ export function ExerciseDetailsView({
   };
 
   const handleDeleteSet = (eventId: string) => {
-    const ok = confirm("Delete this set? This cannot be undone.");
+    const ok = confirm(t.confirmations.deleteSet);
     if (!ok) return;
 
     deleteEvent.mutate({
@@ -128,7 +131,7 @@ export function ExerciseDetailsView({
         <div className="flex items-center justify-between mb-6">
           <Button variant="ghost" onClick={onBack}>
             <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Session
+            {t.session.backToSession}
           </Button>
         </div>
 
@@ -147,12 +150,12 @@ export function ExerciseDetailsView({
                   className="border-white/10"
                 >
                   <Pencil className="w-4 h-4 mr-2" />
-                  Edit
+                  {t.common.edit}
                 </Button>
               </div>
 
               <div className="text-sm text-muted-foreground mt-2">
-                Total time:{" "}
+                {t.exercise.totalTime}:{" "}
                 <span className="font-mono text-foreground">
                   {formatTime(exerciseElapsed)}
                 </span>
@@ -164,13 +167,13 @@ export function ExerciseDetailsView({
         {/* Sets */}
         <div className="space-y-3">
           <h2 className="text-lg font-bold text-muted-foreground uppercase tracking-widest">
-            Sets
+            {t.exercise.sets}
           </h2>
 
           {setEvents.length === 0 ? (
             <div className="glass-card rounded-2xl p-8 text-center">
               <p className="text-muted-foreground">
-                No sets recorded for this exercise.
+                {t.exercise.emptySets}
               </p>
             </div>
           ) : (
@@ -199,41 +202,41 @@ export function ExerciseDetailsView({
                     <div className="flex-1">
                       <div className="flex items-center gap-2">
                         <div className="text-sm font-bold text-foreground">
-                          Set {idx + 1}
+                          {t.exercise.setNumber(idx + 1)}
                         </div>
                         <div className="text-xs text-muted-foreground font-mono">
                           {ev.finishedAt
                             ? formatTime(evElapsed)
-                            : "In progress"}
+                            : t.common.inProgress}
                         </div>
                       </div>
 
                       <div className="mt-2 text-sm text-muted-foreground">
                         <div>
                           <span className="text-foreground font-medium">
-                            {reps ?? "—"}
+                            {reps ?? t.common.none}
                           </span>{" "}
-                          reps {"  "}•{"  "}
+                          {t.common.reps} {"  "}•{"  "}
                           <span className="text-foreground font-medium">
                             {weight && String(weight).trim() !== ""
-                              ? `${weight}kg`
-                              : "—"}
+                              ? `${weight}${t.common.weightKg}`
+                              : t.common.none}
                           </span>
                           {"  "}•{"  "}
-                          RIR{" "}
+                          {t.common.rir}{" "}
                           <span className="text-foreground font-medium">
-                            {rir ?? "—"}
+                            {rir ?? t.common.none}
                           </span>
                           {"  "}•{"  "}
-                          RPE{" "}
+                          {t.common.rpe}{" "}
                           <span className="text-foreground font-medium">
-                            {rpe ?? "—"}
+                            {rpe ?? t.common.none}
                           </span>
                         </div>
 
                         {notes && String(notes).trim() !== "" && (
                           <div className="mt-2 text-xs text-muted-foreground">
-                            Notes:{" "}
+                            {t.common.notes}:{" "}
                             <span className="text-foreground">
                               {String(notes)}
                             </span>
@@ -250,7 +253,7 @@ export function ExerciseDetailsView({
                         className="border-white/10"
                       >
                         <Pencil className="w-4 h-4 mr-2" />
-                        Edit
+                        {t.common.edit}
                       </Button>
 
                       <Button
@@ -258,7 +261,7 @@ export function ExerciseDetailsView({
                         size="icon"
                         onClick={() => handleDeleteSet(ev.id)}
                         className="border-white/10 text-red-400 hover:text-red-300 hover:bg-red-500/10"
-                        title="Delete set"
+                        title={t.aria.deleteSet}
                       >
                         <Trash2 className="w-4 h-4" />
                       </Button>
@@ -275,19 +278,19 @@ export function ExerciseDetailsView({
       <Drawer open={exerciseEditOpen} onOpenChange={setExerciseEditOpen}>
         <DrawerContent className="border-white/10">
           <DrawerHeader className="text-left">
-            <DrawerTitle>Edit Exercise</DrawerTitle>
-            <DrawerDescription>Rename this exercise.</DrawerDescription>
+            <DrawerTitle>{t.dialogs.editExerciseTitle}</DrawerTitle>
+            <DrawerDescription>{t.dialogs.editExerciseDescription}</DrawerDescription>
           </DrawerHeader>
 
           <div className="px-4 pb-2 space-y-2">
             <label className="text-xs text-muted-foreground uppercase tracking-widest font-bold">
-              Exercise name
+              {t.dialogs.exerciseNameInputLabel}
             </label>
             <input
               className="w-full rounded-xl bg-background/60 border border-white/10 px-4 py-3 text-base"
               value={draftExerciseName}
               onChange={(e) => setDraftExerciseName(e.target.value)}
-              placeholder="Exercise name"
+              placeholder={t.placeholders.exerciseName}
             />
           </div>
 
@@ -299,7 +302,7 @@ export function ExerciseDetailsView({
                 className="h-12 rounded-2xl"
               >
                 <X className="w-4 h-4 mr-2" />
-                Cancel
+                {t.common.cancel}
               </Button>
               <Button
                 onClick={() => {
@@ -316,7 +319,7 @@ export function ExerciseDetailsView({
                 className="h-12 rounded-2xl btn-primary"
               >
                 <Save className="w-4 h-4 mr-2" />
-                Save
+                {t.common.save}
               </Button>
             </div>
           </DrawerFooter>
@@ -327,20 +330,20 @@ export function ExerciseDetailsView({
       <Drawer open={isSetEditOpen} onOpenChange={setIsSetEditOpen}>
         <DrawerContent className="border-white/10">
           <DrawerHeader className="text-left">
-            <DrawerTitle>Edit Set</DrawerTitle>
+            <DrawerTitle>{t.dialogs.editSetTitle}</DrawerTitle>
             <DrawerDescription>
-              Fix reps / weight / RIR / RPE / notes.
+              {t.dialogs.editSetDescription}
             </DrawerDescription>
           </DrawerHeader>
 
           <div className="px-4 pb-2 space-y-4">
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground">Reps</label>
+                <label className="text-xs text-muted-foreground">{t.common.reps}</label>
                 <input
                   className="w-full rounded-xl bg-background/60 border border-white/10 px-4 py-3 text-base font-mono"
                   inputMode="numeric"
-                  placeholder="e.g. 10"
+                  placeholder={t.placeholders.reps}
                   value={setReps}
                   onChange={(e) => setSetReps(onlyDigits(e.target.value))}
                 />
@@ -348,34 +351,34 @@ export function ExerciseDetailsView({
 
               <div className="space-y-1">
                 <label className="text-xs text-muted-foreground">
-                  Weight (kg)
+                  {t.common.weightKg}
                 </label>
                 <input
                   className="w-full rounded-xl bg-background/60 border border-white/10 px-4 py-3 text-base font-mono"
                   inputMode="decimal"
-                  placeholder="e.g. 22.5"
+                  placeholder={t.placeholders.weight}
                   value={setWeight}
                   onChange={(e) => setSetWeight(e.target.value)}
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground">RIR</label>
+                <label className="text-xs text-muted-foreground">{t.common.rir}</label>
                 <input
                   className="w-full rounded-xl bg-background/60 border border-white/10 px-4 py-3 text-base font-mono"
                   inputMode="numeric"
-                  placeholder="e.g. 2"
+                  placeholder={t.placeholders.rir}
                   value={setRir}
                   onChange={(e) => setSetRir(onlyDigits(e.target.value))}
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground">RPE</label>
+                <label className="text-xs text-muted-foreground">{t.common.rpe}</label>
                 <input
                   className="w-full rounded-xl bg-background/60 border border-white/10 px-4 py-3 text-base font-mono"
                   inputMode="decimal"
-                  placeholder="e.g. 8 or 7.5"
+                  placeholder={t.placeholders.rpe}
                   value={setRpe}
                   onChange={(e) => setSetRpe(e.target.value)}
                 />
@@ -383,10 +386,10 @@ export function ExerciseDetailsView({
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs text-muted-foreground">Notes</label>
+              <label className="text-xs text-muted-foreground">{t.common.notes}</label>
               <textarea
                 className="w-full min-h-[90px] rounded-xl bg-background/60 border border-white/10 px-4 py-3 text-base"
-                placeholder="Optional notes..."
+                placeholder={t.placeholders.optionalNotes}
                 value={setNotes}
                 onChange={(e) => setSetNotes(e.target.value)}
               />
@@ -401,14 +404,14 @@ export function ExerciseDetailsView({
                 className="h-12 rounded-2xl"
               >
                 <X className="w-4 h-4 mr-2" />
-                Cancel
+                {t.common.cancel}
               </Button>
               <Button
                 onClick={saveSetEdits}
                 className="h-12 rounded-2xl btn-primary"
               >
                 <Save className="w-4 h-4 mr-2" />
-                Save
+                {t.common.save}
               </Button>
             </div>
           </DrawerFooter>

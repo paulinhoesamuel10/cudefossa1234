@@ -1,6 +1,7 @@
 import { useTimer } from "@/hooks/use-timer";
 import { formatTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/i18n/LanguageContext";
 
 interface TimerDisplayProps {
   startedAt: number;
@@ -21,6 +22,7 @@ export function TimerDisplay({
 }: TimerDisplayProps) {
   const elapsed = useTimer({ startedAt, finishedAt, pausedAt, totalPausedTime });
   const formatted = formatTime(elapsed);
+  const { t } = useI18n();
 
   const sizeClasses = {
     small: "text-lg md:text-xl",
@@ -33,7 +35,7 @@ export function TimerDisplay({
       {formatted}
       {pausedAt && !finishedAt && (
         <span className="ml-3 inline-flex items-center justify-center rounded-full bg-yellow-500/10 px-3 py-1 text-xs md:text-sm font-medium text-yellow-500 uppercase tracking-widest align-middle">
-          Paused
+          {t.common.resting}
         </span>
       )}
     </div>

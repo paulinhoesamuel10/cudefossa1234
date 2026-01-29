@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/i18n/LanguageContext";
 
 type SessionHeaderProps = {
   title: string;
@@ -11,6 +12,8 @@ export function SessionHeader({
   isPaused,
   isFinished,
 }: SessionHeaderProps) {
+  const { t } = useI18n();
+
   return (
     <div className="flex items-center justify-between gap-4">
       <div className="flex-1 min-w-0">
@@ -26,7 +29,7 @@ export function SessionHeader({
               : "bg-primary/10 text-primary border border-primary/20",
           )}
         >
-          {isPaused ? "Paused" : "Active"}
+          {isPaused ? t.common.resting : t.common.working}
         </span>
       )}
     </div>

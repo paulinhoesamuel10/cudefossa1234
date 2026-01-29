@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { useDeleteSession } from "@/hooks/use-sessions-local";
+import { useI18n } from "@/i18n/LanguageContext";
 
 interface SessionCardProps {
   session: Session;
@@ -16,6 +17,8 @@ interface SessionCardProps {
 export function SessionCard({ session }: SessionCardProps) {
   const [, setLocation] = useLocation();
   const deleteSession = useDeleteSession();
+
+  const { t } = useI18n();
 
   const isActive = session.status !== "finished";
   const isPaused = session.status === "paused";
@@ -115,12 +118,12 @@ export function SessionCard({ session }: SessionCardProps) {
                 {isPaused ? (
                   <>
                     <Pause className="w-3 h-3" />
-                    Paused
+                    {t.common.resting}
                   </>
                 ) : (
                   <>
                     <Play className="w-3 h-3 fill-current" />
-                    Active
+                    {t.common.working}
                   </>
                 )}
               </span>
@@ -134,7 +137,7 @@ export function SessionCard({ session }: SessionCardProps) {
               size="icon"
               onClick={openConfirm}
               className="h-9 w-9 text-red-400 hover:text-red-300 hover:bg-red-500/10"
-              title="Delete session"
+              title={t.aria.deleteSession}
             >
               <Trash2 className="w-4 h-4" />
             </Button>
@@ -152,7 +155,7 @@ export function SessionCard({ session }: SessionCardProps) {
 
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <span>
-            {completedExercises} / {exerciseCount} exercises completed
+            {t.session.completedExercises(completedExercises, exerciseCount)}
           </span>
         </div>
       </div>
@@ -174,17 +177,17 @@ export function SessionCard({ session }: SessionCardProps) {
             <div className="flex items-start justify-between gap-3 mb-3">
               <div>
                 <div className="text-base font-semibold text-foreground">
-                  Delete session?
+                  {t.confirmations.deleteSessionTitle}
                 </div>
                 <div className="text-sm text-muted-foreground mt-1">
-                  This can’t be undone.
+                  {t.confirmations.deleteSessionDescription}
                 </div>
               </div>
 
               <button
                 onClick={closeConfirm}
                 className="p-2 rounded-full hover:bg-white/5 text-muted-foreground"
-                aria-label="Close"
+                aria-label={t.aria.close}
               >
                 <X className="w-5 h-5" />
               </button>
@@ -202,13 +205,13 @@ export function SessionCard({ session }: SessionCardProps) {
                 onClick={closeConfirm}
                 className="h-12 rounded-2xl"
               >
-                Cancel
+                {t.common.cancel}
               </Button>
               <Button
                 onClick={confirmDelete}
                 className="h-12 rounded-2xl bg-red-500 hover:bg-red-600 text-white"
               >
-                Delete
+                {t.common.delete}
               </Button>
             </div>
           </div>

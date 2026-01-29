@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/drawer";
 import { formatTime, getElapsed } from "@/lib/time";
 import { GripVertical, Save, X } from "lucide-react";
+import { useI18n } from "@/i18n/LanguageContext";
 
 // dnd-kit
 import {
@@ -146,6 +147,8 @@ export function EditSessionDrawer(props: EditSessionDrawerProps) {
     onSave,
   } = props;
 
+  const { t } = useI18n();
+
   // Sensors tuned for mobile drag
   const sensors = useSensors(
     useSensor(TouchSensor, {
@@ -195,9 +198,9 @@ export function EditSessionDrawer(props: EditSessionDrawerProps) {
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent className="border-white/10">
         <DrawerHeader className="text-left">
-          <DrawerTitle>Edit Session</DrawerTitle>
+          <DrawerTitle>{t.dialogs.editSessionTitle}</DrawerTitle>
           <DrawerDescription>
-            Update session name, time, and reorder exercises.
+            {t.dialogs.editSessionDescription}
           </DrawerDescription>
         </DrawerHeader>
 
@@ -205,13 +208,13 @@ export function EditSessionDrawer(props: EditSessionDrawerProps) {
           {/* Session name */}
           <div className="space-y-2">
             <label className="text-xs text-muted-foreground uppercase tracking-widest font-bold">
-              Session name
+              {t.dialogs.sessionNameInputLabel}
             </label>
             <input
               className="w-full rounded-xl bg-background/60 border border-white/10 px-4 py-3 text-base"
               value={draftSessionName}
               onChange={(e) => setDraftSessionName(e.target.value)}
-              placeholder="Session name"
+              placeholder={t.placeholders.sessionName}
             />
           </div>
 
@@ -219,7 +222,7 @@ export function EditSessionDrawer(props: EditSessionDrawerProps) {
           <div className="glass-card rounded-2xl p-5 border border-white/10">
             <div className="text-center space-y-2">
               <div className="text-xs text-muted-foreground uppercase tracking-widest font-bold">
-                Session time
+                {t.session.sessionTime}
               </div>
               <div className="text-4xl font-mono font-bold">
                 {formatTime(
@@ -233,8 +236,8 @@ export function EditSessionDrawer(props: EditSessionDrawerProps) {
               </div>
               <div className="text-sm text-muted-foreground">
                 {isFinished
-                  ? "Edit the total duration (mm:ss)."
-                  : "Time cannot be edited while session is active."}
+                  ? t.dialogs.editTimeFinished
+                  : t.dialogs.editTimeActive}
               </div>
             </div>
 
@@ -283,7 +286,7 @@ export function EditSessionDrawer(props: EditSessionDrawerProps) {
                 </div>
 
                 <div className="text-xs text-muted-foreground mt-2 text-center">
-                  Seconds are optional (empty = 00). Valid range: 0–59.
+                  {t.dialogs.secondsOptional}
                 </div>
               </div>
             )}
@@ -293,10 +296,10 @@ export function EditSessionDrawer(props: EditSessionDrawerProps) {
           {exercises.length > 0 && (
             <div className="space-y-3">
               <div className="text-xs text-muted-foreground uppercase tracking-widest font-bold">
-                Exercises
+                {t.session.exercises}
               </div>
               <div className="text-xs text-muted-foreground">
-                Hold the handle briefly, then drag to reorder.
+                {t.dialogs.reorderInstructions}
               </div>
 
               <DndContext
@@ -330,9 +333,6 @@ export function EditSessionDrawer(props: EditSessionDrawerProps) {
                         exercise.pausedAt,
                         exercise.totalPausedTime,
                       );
-                      const setsCount = exercise.events.filter(
-                        (e) => e.type === "set",
-                      ).length;
 
                       return (
                         <SortableExerciseRow key={exercise.id} id={exercise.id}>
@@ -344,6 +344,7 @@ export function EditSessionDrawer(props: EditSessionDrawerProps) {
                                   draftExerciseNames[exercise.id] ??
                                   exercise.name
                                 }
+                                placeholder={t.placeholders.exerciseName}
                                 onChange={(e) =>
                                   setDraftExerciseNames((prev) => ({
                                     ...prev,
@@ -353,7 +354,7 @@ export function EditSessionDrawer(props: EditSessionDrawerProps) {
                               />
 
                               <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                                <span>{setsCount} sets</span>
+                                <span>{exercise.events.filter(e => e.type === "set").length} {t.exercise.sets.toLowerCase()}</span>
                                 <span className="font-mono">
                                   {formatTime(exerciseElapsed)}
                                 </span>
@@ -378,11 +379,11 @@ export function EditSessionDrawer(props: EditSessionDrawerProps) {
               className="h-12 rounded-2xl"
             >
               <X className="w-4 h-4 mr-2" />
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button onClick={onSave} className="h-12 rounded-2xl btn-primary">
               <Save className="w-4 h-4 mr-2" />
-              Save
+              {t.common.save}
             </Button>
           </div>
         </DrawerFooter>

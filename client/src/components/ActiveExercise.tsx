@@ -10,6 +10,7 @@ import { Play, SkipForward, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { formatTime, getElapsed } from "@/lib/time";
+import { useI18n } from "@/i18n/LanguageContext";
 
 interface ActiveExerciseProps {
   exercise: ExerciseWithEvents;
@@ -17,6 +18,8 @@ interface ActiveExerciseProps {
 }
 
 export function ActiveExercise({ exercise, sessionId }: ActiveExerciseProps) {
+  const { t } = useI18n();
+
   const updateExercise = useUpdateExercise();
   const createEvent = useCreateEvent();
   const updateEvent = useUpdateEvent();
@@ -151,9 +154,9 @@ export function ActiveExercise({ exercise, sessionId }: ActiveExerciseProps) {
     return (
       <div className="bg-card/50 rounded-2xl p-8 text-center border border-white/5">
         <CheckCircle2 className="w-16 h-16 text-green-500 mx-auto mb-4" />
-        <h2 className="text-3xl font-bold mb-2">{exercise.name} Completed</h2>
+        <h2 className="text-3xl font-bold mb-2">{exercise.name} {t.common.inProgress === "In progress" ? "Completed" : "Concluído"}</h2>
         <div className="text-muted-foreground mb-6">
-          Total Time:{" "}
+          {t.exercise.totalTime}:{" "}
           <TimerDisplay
             startedAt={exercise.startedAt}
             finishedAt={exercise.finishedAt}
@@ -181,7 +184,7 @@ export function ActiveExercise({ exercise, sessionId }: ActiveExerciseProps) {
         </h2>
         <div className="flex items-center justify-center gap-2 text-muted-foreground font-mono uppercase tracking-widest text-sm">
           <span>
-            Set {completedSets + (activeEvent?.type === "set" ? 1 : 1)}
+            {t.exercise.setNumber(completedSets + (activeEvent?.type === "set" ? 1 : 1))}
           </span>
           <span>•</span>
           <TimerDisplay
@@ -208,11 +211,11 @@ export function ActiveExercise({ exercise, sessionId }: ActiveExerciseProps) {
                   : "bg-orange-500/20 text-orange-400 border border-orange-500/20",
               )}
             >
-              {activeEvent.type === "set" ? "Working" : "Resting"}
+              {activeEvent.type === "set" ? t.common.working : t.common.resting}
             </span>
           ) : (
             <span className="px-4 py-1.5 rounded-full bg-secondary text-muted-foreground text-sm font-bold tracking-widest uppercase border border-white/5">
-              Ready
+              {t.common.ready}
             </span>
           )}
         </div>
@@ -250,12 +253,12 @@ export function ActiveExercise({ exercise, sessionId }: ActiveExerciseProps) {
             {activeEvent ? (
               <>
                 <SkipForward className="w-6 h-6 mr-3" />
-                {activeEvent.type === "set" ? "Finish Set" : "Finish Rest"}
+                {activeEvent.type === "set" ? t.exercise.finishSet : t.exercise.finishRest}
               </>
             ) : (
               <>
                 <Play className="w-6 h-6 mr-3 fill-current" />
-                Start Set
+                {t.exercise.startSet}
               </>
             )}
           </Button>
@@ -268,24 +271,24 @@ export function ActiveExercise({ exercise, sessionId }: ActiveExerciseProps) {
           <div className="flex items-center justify-between gap-4 mb-4">
             <div>
               <h4 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">
-                Log This Set
+                {t.exercise.logSetTitle}
               </h4>
               <div className="text-xs text-muted-foreground">
-                Add reps / weight / RIR / RPE / notes (optional)
+                {t.exercise.logSetSubtitle}
               </div>
             </div>
             <Button variant="ghost" onClick={closeSetEditor}>
-              Close
+              {t.aria.close}
             </Button>
           </div>
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <div className="space-y-1">
-              <label className="text-xs text-muted-foreground">Reps</label>
+              <label className="text-xs text-muted-foreground">{t.common.reps}</label>
               <input
                 className="w-full rounded-lg bg-background/60 border border-white/10 px-3 py-2 text-sm"
                 inputMode="numeric"
-                placeholder="e.g. 10"
+                placeholder={t.placeholders.reps}
                 value={setReps}
                 onChange={(e) => setSetReps(e.target.value)}
               />
@@ -293,34 +296,34 @@ export function ActiveExercise({ exercise, sessionId }: ActiveExerciseProps) {
 
             <div className="space-y-1">
               <label className="text-xs text-muted-foreground">
-                Weight (kg)
+                {t.common.weightKg}
               </label>
               <input
                 className="w-full rounded-lg bg-background/60 border border-white/10 px-3 py-2 text-sm"
                 inputMode="decimal"
-                placeholder="e.g. 22.5"
+                placeholder={t.placeholders.weight}
                 value={setWeightKg}
                 onChange={(e) => setSetWeightKg(e.target.value)}
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs text-muted-foreground">RIR</label>
+              <label className="text-xs text-muted-foreground">{t.common.rir}</label>
               <input
                 className="w-full rounded-lg bg-background/60 border border-white/10 px-3 py-2 text-sm"
                 inputMode="numeric"
-                placeholder="e.g. 2"
+                placeholder={t.placeholders.rir}
                 value={setRir}
                 onChange={(e) => setSetRir(e.target.value)}
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs text-muted-foreground">RPE</label>
+              <label className="text-xs text-muted-foreground">{t.common.rpe}</label>
               <input
                 className="w-full rounded-lg bg-background/60 border border-white/10 px-3 py-2 text-sm"
                 inputMode="decimal"
-                placeholder="e.g. 8 or 7.5"
+                placeholder={t.placeholders.rpe}
                 value={setRpe}
                 onChange={(e) => setSetRpe(e.target.value)}
               />
@@ -328,10 +331,10 @@ export function ActiveExercise({ exercise, sessionId }: ActiveExerciseProps) {
           </div>
 
           <div className="mt-3 space-y-1">
-            <label className="text-xs text-muted-foreground">Notes</label>
+            <label className="text-xs text-muted-foreground">{t.common.notes}</label>
             <textarea
               className="w-full min-h-[70px] rounded-lg bg-background/60 border border-white/10 px-3 py-2 text-sm"
-              placeholder="Optional notes..."
+              placeholder={t.placeholders.optionalNotes}
               value={setNotes}
               onChange={(e) => setSetNotes(e.target.value)}
             />
@@ -339,14 +342,14 @@ export function ActiveExercise({ exercise, sessionId }: ActiveExerciseProps) {
 
           <div className="mt-4 flex gap-3">
             <Button onClick={handleSaveSetExecution} className="flex-1">
-              Save
+              {t.common.save}
             </Button>
             <Button
               variant="outline"
               onClick={closeSetEditor}
               className="flex-1"
             >
-              Cancel
+              {t.common.cancel}
             </Button>
           </div>
         </div>
@@ -361,7 +364,7 @@ export function ActiveExercise({ exercise, sessionId }: ActiveExerciseProps) {
           className="text-muted-foreground hover:text-red-400 hover:bg-red-500/10 border-white/10"
         >
           <CheckCircle2 className="w-5 h-5 mr-2" />
-          Complete Exercise
+          {t.exercise.completeExercise}
         </Button>
       </div>
 
@@ -369,7 +372,7 @@ export function ActiveExercise({ exercise, sessionId }: ActiveExerciseProps) {
       {exercise.events.length > 0 && (
         <div className="mt-8 border-t border-white/10 pt-8">
           <h4 className="text-sm font-bold text-muted-foreground uppercase tracking-widest mb-4">
-            Current Session Log
+            {t.exercise.currentSessionLog}
           </h4>
           <div className="space-y-2">
             {[...exercise.events].reverse().map((event) => (
@@ -385,7 +388,7 @@ export function ActiveExercise({ exercise, sessionId }: ActiveExerciseProps) {
                     )}
                   />
                   <span className="font-medium text-foreground capitalize">
-                    {event.type}
+                    {event.type === "set" ? t.exercise.setNumber("").trim() : t.common.resting}
                   </span>
                 </div>
 
@@ -401,7 +404,7 @@ export function ActiveExercise({ exercise, sessionId }: ActiveExerciseProps) {
                               event.totalPausedTime,
                             ),
                           )
-                        : "In Progress..."}
+                        : t.common.inProgress}
                     </div>
 
                     {event.type === "set" && event.finishedAt && (
@@ -419,29 +422,29 @@ export function ActiveExercise({ exercise, sessionId }: ActiveExerciseProps) {
                             reps !== null &&
                             reps !== ""
                           ) {
-                            parts.push(`${reps} reps`);
+                            parts.push(`${reps} ${t.common.reps}`);
                           }
                           if (
                             weight !== undefined &&
                             weight !== null &&
                             String(weight).trim() !== ""
                           ) {
-                            parts.push(`@ ${weight}kg`);
+                            parts.push(`@ ${weight}${t.common.weightKg}`);
                           }
                           if (rir !== undefined && rir !== null && rir !== "") {
-                            parts.push(`RIR ${rir}`);
+                            parts.push(`${t.common.rir} ${rir}`);
                           }
                           if (
                             rpe !== undefined &&
                             rpe !== null &&
                             String(rpe).trim() !== ""
                           ) {
-                            parts.push(`RPE ${rpe}`);
+                            parts.push(`${t.common.rpe} ${rpe}`);
                           }
 
                           return parts.length > 0
                             ? parts.join(" • ")
-                            : "No execution data yet";
+                            : t.exercise.noExecutionData;
                         })()}
                       </div>
                     )}
@@ -453,9 +456,9 @@ export function ActiveExercise({ exercise, sessionId }: ActiveExerciseProps) {
                       size="sm"
                       onClick={() => openSetEditor(event.id)}
                       className="h-8 px-2 text-muted-foreground hover:text-foreground"
-                      title="Edit set"
+                      title={t.aria.editSet}
                     >
-                      Edit
+                      {t.common.edit}
                     </Button>
                   )}
                 </div>

@@ -1,6 +1,7 @@
 import { cn } from "@/lib/utils";
 import { formatTime, getElapsed } from "@/lib/time";
 import { Dumbbell, CheckCircle2 } from "lucide-react";
+import { useI18n } from "@/i18n/LanguageContext";
 
 type Exercise = {
   id: string;
@@ -23,12 +24,14 @@ export function ExerciseList({
   onOpenActiveExercise,
   onOpenFinishedExercise,
 }: ExerciseListProps) {
+  const { t } = useI18n();
+
   if (exercises.length === 0) {
     return (
       <div className="glass-card rounded-2xl p-8 text-center">
         <Dumbbell className="w-12 h-12 text-muted-foreground/50 mx-auto mb-3" />
         <p className="text-muted-foreground">
-          No exercises yet. Start your first exercise!
+          {t.session.emptyExercises}
         </p>
       </div>
     );
@@ -73,7 +76,7 @@ export function ExerciseList({
 
                   {isActive && (
                     <span className="px-2 py-0.5 rounded-full bg-primary/20 text-primary text-xs font-bold uppercase">
-                      Active
+                      {t.common.working === "Working" ? "Active" : "Ativo"}
                     </span>
                   )}
 
@@ -83,7 +86,7 @@ export function ExerciseList({
                 </div>
 
                 <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                  <span>{setsCount} sets</span>
+                  <span>{setsCount} {t.exercise.sets.toLowerCase()}</span>
                   <span className="font-mono">
                     {formatTime(exerciseElapsed)}
                   </span>

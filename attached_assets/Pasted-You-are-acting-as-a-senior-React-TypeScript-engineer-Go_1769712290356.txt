@@ -1,0 +1,59 @@
+You are acting as a senior React/TypeScript engineer. Goal: make the entire app fully bilingual (pt-BR and en-US) with ZERO hardcoded user-facing strings left in pages/ and components/ (and optionally also in shadcn/ui sr-only strings).
+
+Project context:
+- React + TypeScript, wouter router
+- i18n already exists at: client/src/i18n/{pt-BR.ts,en-US.ts,index.ts,LanguageContext.tsx}
+- LanguageProvider is already wrapped in client/src/main.tsx
+- Settings page exists at client/src/pages/Settings.tsx and route /settings exists in App.tsx
+
+Definition of done:
+1) Every user-facing string (buttons, headings, labels, placeholders, empty states, confirmations, tooltips/title attributes, toast messages, “Back to …”, status chips like Active/Paused, etc.) is sourced from the i18n dictionary via t.* (useI18n hook).
+2) No English text should appear when language is pt-BR, and vice-versa.
+3) No strings are hardcoded in:
+   - client/src/pages/**
+   - client/src/components/**
+   - also search for confirm(), alert(), toast() messages in client/src/**
+4) Keep it simple: do NOT introduce external i18n libraries (no i18next). Reuse current LanguageContext + dict approach.
+5) Use a clean key structure:
+   - common.*
+   - dashboard.*
+   - settings.*
+   - session.*
+   - exercise.*
+   - dialogs.*
+   - empty.*
+   - errors.*
+   - confirmations.*
+   - aria.* (for sr-only / aria-label / title)
+   Prefer semantic keys, not “text disguised as keys”.
+6) For dynamic strings (e.g., “Session 6”, “Set 3”, “In progress”), use functions in the dictionary like:
+   - session.sessionNumber(n)
+   - exercise.setNumber(n)
+   - common.minutesLabel, etc.
+7) IMPORTANT: Do not break types. Ensure the dict typing still works (t is typed). If needed, keep a base type derived from pt-BR and ensure en-US matches shape.
+8) After changes, run a full search to verify zero hardcoded strings remain in pages/components:
+   - grep for common English phrases currently in the app (Quick Start, New Session, Active Sessions, Past Sessions, Back to Dashboard, Back to Session, Edit, Paused, Active, reminding placeholders like “Session name”, “Exercise name”, “Optional notes…”)
+   - also grep for placeholder=" and title=" and aria-label=
+   Output a summary of remaining matches (should be none in pages/components).
+
+Implementation steps you MUST follow:
+A) First, scan and list all files containing user-facing strings (pages + components) and list the strings you found.
+B) Update client/src/i18n/pt-BR.ts and client/src/i18n/en-US.ts to include all required keys (complete dictionary).
+C) Replace all occurrences of user-facing strings in each file by t.* using useI18n().
+Shows examples:
+- Replace: "Back to Dashboard" -> t.session.backToDashboard
+- Replace confirm("Are you sure you want to end this session?") -> confirm(t.confirmations.endSession)
+- Replace placeholder="Session name" -> placeholder={t.placeholders.sessionName}
+- Replace title="Delete set" -> title={t.aria.deleteSet}
+D) Keep existing UI structure and logic; only change copy/text sourcing.
+E) Smoke test mentally: build should compile.
+
+Scope boundaries:
+- Do NOT refactor business logic, routing, hooks, or state.
+- Only refactor text/copy internationalization.
+- Do not change data models.
+
+At the end, deliver:
+1) A short checklist of what changed
+2) A list of files modified
+3) Confirmation that grep checks show no remaining hardcoded UI strings in pages/components (and optionally note any remaining in shadcn/ui if you didn’t touch them).

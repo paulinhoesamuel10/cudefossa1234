@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Play, Pause, Square } from "lucide-react";
+import { useI18n } from "@/i18n/LanguageContext";
 
 type SessionControlsProps = {
   isFinished: boolean;
@@ -14,6 +15,8 @@ export function SessionControls({
   onTogglePause,
   onEndSession,
 }: SessionControlsProps) {
+  const { t } = useI18n();
+
   if (isFinished) return null;
 
   return (
@@ -27,12 +30,12 @@ export function SessionControls({
         {isPaused ? (
           <>
             <Play className="w-5 h-5 mr-2" />
-            Resume
+            {t.common.working === "Working" ? "Resume" : "Retomar"}
           </>
         ) : (
           <>
             <Pause className="w-5 h-5 mr-2" />
-            Pause
+            {t.common.resting}
           </>
         )}
       </Button>
@@ -44,7 +47,7 @@ export function SessionControls({
         className="flex-1 btn-danger"
       >
         <Square className="w-5 h-5 mr-2" />
-        End Session
+        {t.common.working === "Working" ? "End Session" : "Encerrar Sessão"}
       </Button>
     </div>
   );

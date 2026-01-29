@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useI18n } from "@/i18n/LanguageContext";
 
 interface CreateSessionDialogProps {
   open: boolean;
@@ -25,6 +26,7 @@ export function CreateSessionDialog({
   const [name, setName] = useState("");
   const createSession = useCreateSession();
   const [, setLocation] = useLocation();
+  const { t } = useI18n();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,19 +48,18 @@ export function CreateSessionDialog({
       <DialogContent className="sm:max-w-[425px]">
         <form onSubmit={handleSubmit}>
           <DialogHeader>
-            <DialogTitle>Create New Session</DialogTitle>
+            <DialogTitle>{t.dialogs.createSessionTitle}</DialogTitle>
             <DialogDescription>
-              Give your workout session a name or leave blank for a default
-              name.
+              {t.dialogs.createSessionDescription}
             </DialogDescription>
           </DialogHeader>
 
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
-              <Label htmlFor="name">Session Name (optional)</Label>
+              <Label htmlFor="name">{t.dialogs.sessionNameLabel}</Label>
               <Input
                 id="name"
-                placeholder="e.g., Morning Workout, Leg Day..."
+                placeholder={t.dialogs.sessionNamePlaceholder}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 autoFocus
@@ -72,10 +73,10 @@ export function CreateSessionDialog({
               variant="outline"
               onClick={() => onOpenChange(false)}
             >
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button type="submit" className="btn-primary">
-              Create Session
+              {t.dashboard.newSession}
             </Button>
           </DialogFooter>
         </form>

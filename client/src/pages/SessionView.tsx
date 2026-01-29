@@ -29,6 +29,7 @@ import { ExerciseList } from "./session/ExerciseList";
 import { EditSessionDrawer } from "./session/EditSessionDrawer";
 import { EditSessionName } from "./session/EditSessionName";
 import { ExerciseDetailsView } from "./session/ExerciseDetailsView";
+import { useI18n } from "@/i18n/LanguageContext";
 
 function onlyDigits(s: string) {
   return s.replace(/\D/g, "");
@@ -75,14 +76,16 @@ export default function SessionView() {
   >({});
   const [draftExerciseOrder, setDraftExerciseOrder] = useState<string[]>([]);
 
+  const { t } = useI18n();
+
   if (!session) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center">
-          <p className="text-muted-foreground">Session not found</p>
+          <p className="text-muted-foreground">{t.session.sessionNotFound}</p>
           <Button onClick={() => setLocation("/")} className="mt-4">
             <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Dashboard
+            {t.session.backToDashboard}
           </Button>
         </div>
       </div>
@@ -117,7 +120,7 @@ export default function SessionView() {
   const handleStartExercise = () => {
     const exercise = createExercise.mutate({
       sessionId,
-      name: `Exercise ${session.exercises.length + 1}`,
+      name: t.session.exerciseNameDefault(session.exercises.length + 1),
     });
 
     if (exercise) {
@@ -130,7 +133,7 @@ export default function SessionView() {
   };
 
   const handleFinishSession = () => {
-    const ok = confirm("Are you sure you want to end this session?");
+    const ok = confirm(t.confirmations.endSession);
     if (!ok) return;
 
     finish();
@@ -234,7 +237,7 @@ export default function SessionView() {
             className="mb-6"
           >
             <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Session
+            {t.session.backToSession}
           </Button>
 
           <ActiveExercise exercise={exerciseToShow} sessionId={sessionId} />
@@ -258,7 +261,7 @@ export default function SessionView() {
         <div className="flex items-center justify-between mb-4">
           <Button variant="ghost" onClick={() => setLocation("/")}>
             <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Dashboard
+            {t.session.backToDashboard}
           </Button>
         </div>
 
@@ -316,7 +319,7 @@ export default function SessionView() {
         {/* Exercises list */}
         <div className="space-y-4">
           <h2 className="text-lg font-bold text-muted-foreground uppercase tracking-widest">
-            Exercises
+            {t.session.exercises}
           </h2>
 
           <ExerciseList
